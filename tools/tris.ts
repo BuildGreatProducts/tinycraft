@@ -1,0 +1,4 @@
+import { World, W, H, idx } from '../src/world/world'; import { generate } from '../src/world/gen'; import { Geo } from '../src/mesh/geo'; import { emitBlock } from '../src/mesh/shapes'; import { BLOCKS } from '../src/world/blocks';
+const w = new World(); generate(w); const g = new Geo(); const t: Record<string, number[]> = {};
+for (let y = 0; y < H; y++) for (let z = 0; z < W; z++) for (let x = 0; x < W; x++) { const b = w.id[idx(x, y, z)]; if (!b) continue; const n = g.ni; emitBlock(g, w, x, y, z, b, w.meta[idx(x, y, z)]); const k = BLOCKS[b].key; t[k] ??= [0, 0]; if (g.ni > n) t[k][0]++; t[k][1] += (g.ni - n) / 3; g.nv = 0; g.ni = 0; }
+console.table(Object.entries(t).sort((a, b) => b[1][1] - a[1][1]).slice(0, 14).map(([k, v]) => ({ k, cells: v[0], tris: v[1], per: (v[1] / v[0]) | 0 }))); console.log('total', Object.values(t).reduce((a, b) => a + b[1], 0));

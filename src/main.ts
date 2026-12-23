@@ -1,0 +1,22 @@
+import * as THREE from 'three';
+import { World } from './world/world';
+import { generate } from './world/gen';
+import { LightVolume } from './world/light';
+import { Chunks } from './mesh/chunks';
+import { U, makeDetailTexture } from './render/globals';
+import { waterMaterial, worldMaterial } from './render/materials';
+import { Pipeline } from './render/pipeline';
+import { makeBackdrop } from './render/backdrop';
+import { applySky, skyState } from './render/sky';
+
+const qs = new URLSearchParams(location.search), num = (k: string, d: number) => (qs.has(k) ? +qs.get(k)! : d);
+const canvas = document.querySelector('canvas')!; const r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); r.outputColorSpace = THREE.LinearSRGBColorSpace; r.toneMapping = THREE.NoToneMapping;
+const T0 = performance.now(); const log = (s: string) => console.log(`[${(performance.now() - T0) | 0}ms] ${s}`);
+const w = new World(); const sites = generate(w); log('gen');
+const lv = new LightVolume(w); lv.buildAll(); log('light'); U.uVolA.value = lv.texA; U.uVolB.value = lv.texB; U.uDetail.value = makeDetailTexture(); log('detail');
+const scene = new THREE.Scene(); const ch = new Chunks(w, worldMaterial(true), waterMaterial()); scene.add(ch.group, ch.waterGroup, makeBackdrop()); ch.waterGroup.traverse((o) => o.layers.set(2)); for (const _ of ch.buildAll()); ch.waterGroup.traverse((o) => o.layers.set(2)); log('mesh tris ' + ch.tris);
+const p = new Pipeline(r); const W2 = innerWidth, H2 = innerHeight; r.setSize(W2, H2, false); p.resize(W2, H2);
+const cam = new THREE.PerspectiveCamera(num('fov', 20), W2 / H2, 5, 1200); const f = new THREE.Vector3(num('x', 38), num('y', 26), num('z', 42)), yaw = (num('yaw', 45) * Math.PI) / 180, pitch = (num('pitch', 36) * Math.PI) / 180, view = num('v', 34), dist = view / 2 / Math.tan((cam.fov * Math.PI) / 360);
+cam.position.set(f.x + Math.cos(yaw) * Math.cos(pitch) * dist, f.y + Math.sin(pitch) * dist, f.z + Math.sin(yaw) * Math.cos(pitch) * dist); cam.lookAt(f); cam.updateMatrixWorld(true);
+applySky(num('t', 0.6)); p.exposure = skyState.exp; p.warmth = skyState.warm; U.uTime.value = 3; p.aperture = num('ap', 1);
+void sites; p.render(scene, cam, f); r.getContext().finish(); log('rendered'); (window as any).READY = true;
