@@ -1,0 +1,13 @@
+// Fires every sound once and measures what reaches the speakers.
+module.exports = async ({ page, run }) => {
+  await page.click('[data-a=play]'); await page.waitForTimeout(200);
+  const r = await run(async () => {
+    const a = audio, c = a.ctx, an = c.createAnalyser(); an.fftSize = 2048; a.out.connect(an); const buf = new Float32Array(2048), at = { x: 40, y: 21, z: 52 }; a.listener = at; a.volMus = 0; a.setVolumes(); const out = [];
+    const listen = async (name, f, ms = 420) => { let peak = 0, sum = 0, n = 0; try { f(); } catch (e) { out.push([name, 'ERROR ' + e.message]); return; } const t = performance.now(); while (performance.now() - t < ms) { an.getFloatTimeDomainData(buf); for (const v of buf) { peak = Math.max(peak, Math.abs(v)); sum += v * v; n++; } await new Promise((r) => setTimeout(r, 15)); } out.push([name, peak, Math.sqrt(sum / n)]); };
+    const mats = ['stone', 'dirt', 'grass', 'sand', 'wood', 'leaf', 'metal', 'glass', 'cloth', 'tile', 'crystal', 'water'];
+    for (const m of mats) { await listen('dig ' + m, () => a.dig(m, 0.5, at), 160); await listen('break ' + m, () => a.breakBlock(m, at), 220); await listen('place ' + m, () => a.place(m, at), 160); await listen('step ' + m, () => a.step(m), 120); }
+    for (const [n, f, ms] of [['pickup', () => a.pickup()], ['jump', () => a.jump()], ['land', () => a.land('grass', 0.6)], ['swing', () => a.swing()], ['hurt', () => a.hurt()], ['splash', () => a.splash(1, at)], ['door', () => a.door()], ['ignite', () => a.ignite(at)], ['sheep', () => a.sheep(at)], ['hen', () => a.hen(at)], ['babble', () => a.babble(at, 2, 5)], ['gloamHop', () => a.gloamHop(at)], ['gloamPop', () => a.gloamPop(at)], ['bonk', () => a.bonk(at)], ['munch', () => a.munch()], ['ui', () => a.ui('open')], ['craft', () => a.craft()], ['quest', () => a.quest(), 900], ['fanfare', () => a.fanfare(), 1500], ['firework', () => a.firework(at), 900], ['shutter', () => a.shutter()], ['deny', () => a.deny()]]) await listen(n, f, ms ?? 380);
+    a.volMus = 0.55; a.setVolumes(); await listen('music+ambience', () => { a.musT = setInterval(() => a.update(0.05, { water: at, fire: at, height: 0.5, cave: 0, wind: 1 }), 50); }, 6000); clearInterval(a.musT); return [c.state, out];
+  });
+  console.log('context', r[0]); let bad = 0; const line = r[1].map(([n, p, q]) => { const w = typeof p === 'string' ? ((bad++), p) : p < 0.01 ? ((bad++), 'SILENT') : p > 0.99 ? ((bad++), 'CLIPS') : ''; return typeof p === 'string' ? `${n}: ${p}` : `${n} ${p.toFixed(2)}${w ? ' ' + w : ''}`; }); console.log(line.join(' | ')); if (bad) throw new Error(bad + ' sounds need attention');
+};

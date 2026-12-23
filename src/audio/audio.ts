@@ -35,7 +35,7 @@ export class TinyAudio {
     this.bed('wind', 'lowpass', 520, 0.4); this.bed('water', 'bandpass', 2100, 0.6, true); this.bed('fire', 'lowpass', 900, 0.3, true); this.bed('leaves', 'highpass', 4200, 0.3);
     this.nextNote = c.currentTime + 1.2;
   }
-  setVolumes() { if (!this.ctx) return; this.sfx.gain.value = this.volSfx * 0.8; this.amb.gain.value = this.volSfx * 0.55; this.mus.gain.value = this.volMus * 0.5; this.out.gain.setTargetAtTime(this.muted ? 0 : 0.9, this.ctx.currentTime, 0.05); }
+  setVolumes() { if (!this.ctx) return; this.sfx.gain.value = this.volSfx * 1.35; this.amb.gain.value = this.volSfx * 0.55; this.mus.gain.value = this.volMus * 0.5; this.out.gain.setTargetAtTime(this.muted ? 0 : 0.9, this.ctx.currentTime, 0.05); }
   private bed(name: string, type: BiquadFilterType, f: number, q: number, pan = false) {
     const c = this.ctx!, s = c.createBufferSource(); s.buffer = this.noiseBuf; s.loop = true; const fl = c.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = c.createGain(); g.gain.value = 0; s.connect(fl); fl.connect(g); let p: StereoPannerNode | undefined; if (pan) { p = c.createStereoPanner(); g.connect(p); p.connect(this.amb); } else g.connect(this.amb); s.start(0, Math.random()); this.beds[name] = { g, p };
   }
@@ -94,6 +94,7 @@ export class TinyAudio {
   bonk(at?: V3) { if (!this.ctx) return; const [g, p] = this.spot(at), d = this.bus(0.55 * g, p); this.tone(d, 'triangle', 620, 300, 0.07, 0.42); this.puff(d, 'lowpass', 2100, 700, 0.05, 0.4); }
   munch() { if (!this.ctx) return; const d = this.bus(0.45, 0); for (let i = 0; i < 4; i++) { this.puff(d, 'bandpass', rnd(1700, 2700), 1200, 0.045, 0.45, i * 0.11, 1.4); this.tone(d, 'triangle', 420, 330, 0.03, 0.12, i * 0.11); } this.chime(d, mtof(88), 0.09, 0.5, 0.4); }
   ui(k: 'tick' | 'open' | 'close' = 'tick') { if (!this.ctx) return; const d = this.bus(0.26, 0); if (k === 'tick') this.tone(d, 'triangle', 1500, 1300, 0.024, 0.32); else { const u = k === 'open'; this.puff(d, 'bandpass', u ? 1400 : 3000, u ? 3200 : 1300, 0.09, 0.3, 0, 0.8); this.tone(d, 'sine', u ? 700 : 1050, u ? 1050 : 700, 0.07, 0.22, 0.02); } }
+  shutter() { if (!this.ctx) return; const d = this.bus(0.5, 0); this.puff(d, 'highpass', 3000, 5200, 0.035, 0.5, 0, 0.8); this.puff(d, 'highpass', 2400, 3600, 0.05, 0.4, 0.09, 0.8); this.tap(d, 'metal', 0.4, 1.4, 0.01); }
   craft() { if (!this.ctx) return; const d = this.bus(0.5, 0); this.tap(d, 'wood', 0.8, 1.2); this.tap(d, 'wood', 0.8, 1.35, 0.09); this.tap(d, 'metal', 0.8, 1.1, 0.18); [79, 83, 86, 91].forEach((n, i) => this.chime(d, mtof(n), 0.15, 0.24 + i * 0.065, 0.55)); }
   quest() { if (!this.ctx) return; const d = this.bus(0.55, 0); [74, 78, 81, 86, 85, 90].forEach((n, i) => this.chime(d, mtof(n), 0.18, i * 0.105 + (i > 3 ? 0.08 : 0), 0.9)); }
   fanfare() { if (!this.ctx) return; const d = this.bus(0.7, 0); [[62, 69, 74], [67, 71, 79], [69, 76, 81], [74, 78, 86, 90]].forEach((ch, i) => ch.forEach((n, j) => { this.chime(d, mtof(n), 0.2, i * 0.34 + j * 0.03, 1.8); this.tone(d, 'triangle', mtof(n - 12), mtof(n - 12), i === 3 ? 2.2 : 0.4, 0.07, i * 0.34, 0.03); })); for (let i = 0; i < 16; i++) this.chime(d, mtof(86 + PENTA[i % 5] + 12 * ((i / 10) | 0)), 0.055, 1.35 + i * 0.07, 0.7); }

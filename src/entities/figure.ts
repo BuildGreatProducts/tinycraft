@@ -13,7 +13,7 @@ export function sculpt(mat: THREE.Material, fn: (g: Geo) => void, parent?: THREE
 const grp = (p: THREE.Object3D, x: number, y: number, z: number) => { const g = new THREE.Group(); g.position.set(x, y, z); p.add(g); return g; };
 export const flat = () => worldMaterial(false);
 
-const SKIN = [hex(0xe9b98f), hex(0xc98f63), hex(0x8f5f41), hex(0xf0c8a4), hex(0xa87450)];
+const SKIN = [hex(0xc68a62), hex(0xab7148), hex(0x764a31), hex(0xcf9a74), hex(0x8f5e3e)];
 export interface Look { skin: number; coat: RGB; under: RGB; trim: RGB; hat: 'hood' | 'straw' | 'cap' | 'bun' | 'beard' | 'scarf'; hair: RGB; scale?: number }
 
 /** A hand-painted figurine, local +z is forward. Feet at y = 0. */
@@ -49,7 +49,7 @@ export class Figure {
         g.pen(K.LEAF, 0.05); for (let i = -2; i <= 2; i++) g.ball(i * 0.055, 0.318 - Math.abs(i) * 0.016, 0.148 - Math.abs(i) * 0.012, 0.045, 0.034, 0.04, L.hair, 6, 4, 0.8);
       } else {
         const hair = () => { g.pen(K.CLOTH, 0.1); g.ball(0, 0.225, -0.025, 0.218, 0.195, 0.205, L.hair, 12, 8, 0.75); };
-        if (L.hat === 'straw') { hair(); g.pen(K.WOOD, 0.05); g.lathe(0, 0.285, 0, [[0.18, -0.01, 0.7], [0.37, -0.03, 0.85], [0.375, -0.005], [0.2, 0.03], [0.17, 0.1], [0.11, 0.135], [0.01, 0.14]], 14, hex(0xd9b86a)); g.pen(K.CLOTH, 0.05); g.lathe(0, 0.285, 0, [[0.205, 0.022], [0.2, 0.055], [0.19, 0.068]], 14, L.trim, 1, 0, false); }
+        if (L.hat === 'straw') { hair(); g.pen(K.WOOD, 0.05); g.lathe(0, 0.285, 0, [[0.18, -0.01, 0.7], [0.37, -0.03, 0.85], [0.375, -0.005], [0.2, 0.03], [0.17, 0.1], [0.11, 0.135], [0.01, 0.14]], 14, hex(0xb8924a)); g.pen(K.CLOTH, 0.05); g.lathe(0, 0.285, 0, [[0.205, 0.022], [0.2, 0.055], [0.19, 0.068]], 14, L.trim, 1, 0, false); }
         else if (L.hat === 'cap') { hair(); g.pen(K.CLOTH, 0.05); g.lathe(0, 0.27, -0.01, [[0.222, 0, 0.8], [0.232, 0.045], [0.2, 0.12], [0.1, 0.17], [0.01, 0.18]], 12, L.trim); g.box(0, 0.285, 0.21, 0.12, 0.014, 0.07, 0.01, mulc(L.trim, 0.85)); }
         else if (L.hat === 'bun') { hair(); g.ball(0, 0.42, -0.07, 0.092, 0.085, 0.092, L.hair, 8, 6, 0.8); }
         else if (L.hat === 'beard') { g.pen(K.CLOTH, 0.1); g.ball(0, 0.205, -0.045, 0.216, 0.17, 0.19, L.hair, 12, 7, 0.75); g.ball(0, 0.06, 0.09, 0.15, 0.125, 0.12, L.hair, 10, 7, 0.8); g.ball(0, 0.125, 0.19, 0.085, 0.025, 0.03, mulc(L.hair, 1.1), 8, 4, 0.9); }

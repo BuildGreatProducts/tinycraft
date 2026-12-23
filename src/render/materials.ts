@@ -62,13 +62,15 @@ void main(){
   if(uCut>0.001){
     vec3 r = vW-uCutPos; float t = dot(r,uCutDir); vec3 pr = r-uCutDir*t; float d = length(pr*vec3(1.0,0.85,1.0));
     float rad = (2.3+max(t,0.0)*0.14)*uCut;
-    float a = smoothstep(rad, rad-0.9, d)*smoothstep(0.15,0.9,t)*smoothstep(-0.1,0.45,r.y);
+    float a = smoothstep(rad, rad-0.4, d)*(k==3 ? smoothstep(-0.5,0.0,t)*smoothstep(-0.9,-0.6,r.y) : smoothstep(0.25,0.7,t)*smoothstep(0.45,0.58,r.y));
     if(a > 0.02+ign(gl_FragCoord.xy)*0.96) discard;
   }
   #endif
   vec3 Ng = normalize(vN); vec3 V = normalize(cameraPosition-vW);
   #ifdef CUTAWAY
-  if(!gl_FrontFacing && k!=11 && k!=3 && k!=4 && k!=8){ gl_FragColor = vec4(fogged(vec3(0.012,0.010,0.011),vW,vD),1.0); return; }
+  if(!gl_FrontFacing && k!=11 && k!=3 && k!=4 && k!=8){ // the cut face of the diorama: packed earth in layers
+    vec4 e1=texture2D(uDetail,vec2(vW.x+vW.z,vW.y*2.2)*0.05), e2=texture2D(uDetail,vec2(vW.x-vW.z,vW.y)*0.21); float st=smoothstep(0.42,0.6,fract(vW.y*0.23+e1.g*0.9));
+    vec3 ec=mix(vec3(0.030,0.021,0.016),vec3(0.062,0.043,0.030),st)*(0.45+e2.r*0.9); ec=mix(ec*0.35,ec,smoothstep(0.0,14.0,vW.y)); gl_FragColor = vec4(ec*(dot(uSky,vec3(0.33))*1.9+0.12),1.0); return; }
   #endif
   if(!gl_FrontFacing && k!=11 && k!=3) Ng = -Ng;
   vec3 an = abs(Ng); vec2 uv = an.y>0.62 ? vW.xz : (an.x>an.z ? vW.zy : vW.xy);
@@ -91,7 +93,7 @@ void main(){
     float e = curv*(0.35+det.r);
     alb = mix(alb, alb*1.55+0.035, clamp(e,0.0,1.0)*((k==0||k==5||k==2)?0.62:0.2));
   }
-  if(k==3 && gloss>0.4){ vec4 fl=texture2D(uDetail,uv*0.95+0.21), f2=texture2D(uDetail,uv*0.37); float h=fl.r*0.65+f2.r*0.5; alb*=0.42+1.15*smoothstep(0.36,0.78,h); vec3 dx=dFdx(vW),dy=dFdy(vW); float hx=dFdx(h),hy=dFdy(h); vec3 r1=cross(dy,Ng),r2=cross(Ng,dx); float dd=dot(dx,r1); vec3 q=normalize(abs(dd)*Ng-sign(dd)*(hx*r1+hy*r2)*0.10); if(!any(isnan(q))) N=q; gloss=0.05; }
+  if(k==3 && gloss>0.4){ vec4 fl=texture2D(uDetail,uv*0.95+0.21), f2=texture2D(uDetail,uv*0.37); float h=fl.r*0.65+f2.r*0.5; alb*=0.30+1.25*smoothstep(0.36,0.80,h); alb*=mix(0.34,1.08,smoothstep(-0.55,0.75,Ng.y))*(0.72+0.28*smoothstep(0.05,0.6,dot(Ng,V))); vec3 dx=dFdx(vW),dy=dFdy(vW); float hx=dFdx(h),hy=dFdy(h); vec3 r1=cross(dy,Ng),r2=cross(Ng,dx); float dd=dot(dx,r1); vec3 q=normalize(abs(dd)*Ng-sign(dd)*(hx*r1+hy*r2)*0.10); if(!any(isnan(q))) N=q; gloss=0.05; }
   else if(k==3) alb*=0.8+det2.g*0.4;
   #ifdef CUTAWAY
   if(uMine.w>0.0){ vec3 q=vW-uMine.xyz; if(all(greaterThan(q,vec3(-0.12)))&&all(lessThan(q,vec3(1.12)))){ float c1=texture2D(uDetail,uv*0.21+uMine.xz*0.13).b, c2=texture2D(uDetail,uv*0.47+0.3).b; float r=length(q-0.5); float cr=smoothstep(0.985-uMine.w*0.36,1.0,max(c1,c2*0.97)+0.06*(1.0-r)); alb*=1.0-0.88*cr; alb*=1.0-uMine.w*0.12; } }
@@ -104,10 +106,11 @@ void main(){
   float wrap = soft||k==10 ? 0.35 : (k==1||k==4 ? 0.16 : 0.03);
   float dif = clamp((NoL+wrap)/(1.0+wrap),0.0,1.0);
   vec3 sun = uSunCol*sh;
-  vec3 amb = mix(uGnd, uSky, N.y*0.5+0.5)*(ao*ao*0.55+ao*0.45) + bounce*(uSunCol*0.34+uSky*0.18);
+  vec3 amb = mix(uGnd, uSky, N.y*0.5+0.5)*(ao*ao*0.8+ao*0.2)*0.86 + bounce*(uSunCol*0.34+uSky*0.18);
   // lamps, with a cheap directional term from the volume gradient
   vec3 l2 = volB(vW+Ng*1.35).rgb; vec3 lamp = (Bl.rgb*0.72+l2*0.5)*1.25;
   lamp += vec3(1.0,0.56,0.2)*(Bl.a*0.9)*uNight;
+  lamp *= mix(1.0, 0.42, (1.0-uNight)*smoothstep(0.25,0.7,ao)); // lamps fade against daylight
   float cd = length(uCarry.xyz-vW); vec3 cl=(uCarry.xyz-vW)/max(cd,0.01);
   lamp += vec3(1.0,0.62,0.3)*uCarry.w*(0.35+0.65*clamp(dot(N,cl),0.0,1.0))*max(0.0,1.0-cd/6.5)/(0.6+cd*cd*0.22);
   vec3 col = alb*(sun*dif + amb + lamp);
@@ -213,14 +216,15 @@ export const backdropMaterial = () => new THREE.ShaderMaterial({
   side: THREE.DoubleSide, uniforms: { ...U },
   vertexShader: /* glsl */ `varying vec3 vW, vN; varying float vD; void main(){ vec4 w=modelMatrix*vec4(position,1.0); vW=w.xyz; vN=normal; vec4 mv=viewMatrix*w; vD=-mv.z; gl_Position=projectionMatrix*mv; }`,
   fragmentShader: /* glsl */ `${COMMON}
-  varying vec3 vW, vN; varying float vD;
+  varying vec3 vW, vN; varying float vD; uniform sampler2D uRim;
   void main(){
+    if(uCut>0.001){ vec3 o=cameraPosition, d=normalize(vW-o); if(d.y<-0.05){ float t0=(16.0-o.y)/d.y, t1=(0.0-o.y)/d.y; for(int i=0;i<28;i++){ vec3 q=o+d*mix(t0,t1,(float(i)+0.5)/28.0); vec2 c=q.xz-40.0; if(length(c)<texture2D(uRim,vec2(atan(c.y,c.x)/6.2831853,0.5)).r){ vec4 e2=texture2D(uDetail,vec2(q.x-q.z,q.y)*0.11); gl_FragColor=vec4(vec3(0.040,0.029,0.022)*(0.5+e2.r*0.8)*(dot(uSky,vec3(0.33))*1.9+0.12)*mix(0.45,1.0,q.y/16.0),1.0); return; } } } }
     vec3 N=normalize(vN); float y=(vW.y+92.0)/62.0; float d=clamp(dot(N,uSunDir),0.0,1.0);
     float n=texture2D(uDetail,vW.xz*0.006).g, n2=texture2D(uDetail,vW.xz*0.021).r;
     float trees=smoothstep(0.35,0.65,texture2D(uDetail,vW.xz*0.05).r);
     vec3 rock=mix(vec3(0.035,0.070,0.072),vec3(0.10,0.125,0.12),n2*0.6+trees*0.4)*(uSunCol*d*0.5+uSky*0.6);
     float mist=smoothstep(0.60,0.10,y+(n-0.5)*0.5+sin(uTime*0.03+vW.x*0.013)*0.03);
-    vec3 c=mix(rock, uFogLow, 0.22); c=mix(c, mix(uFogLow,uFog,0.7)*1.08, mist);
+    vec3 c=mix(rock, uFogLow, 0.14); c=mix(c, mix(uFogLow,uFog,0.7)*1.08, mist);
     float far=smoothstep(190.0,560.0,vD); c=mix(c,uFog*1.08,far*0.8);
     gl_FragColor=vec4(c,1.0);
   }`,

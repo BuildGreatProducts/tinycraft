@@ -211,7 +211,7 @@ export function generate(w: World, seed = 7): Sites {
     if (chim) { const c = x0 + 1, d = z0; for (let q = y; q < y + 9; q++) w.set(c, q, d, q > y + 7 ? B.COBBLE : B.BRICK); chimneys.push([c + 0.5, y + 9.2, d + 0.5]); }
   };
   const chimneys: [number, number, number][] = [[39.5, KY + 1 + 17.2, 19.5]];
-  cottage(27, 41, 5, 5, 'z', 1); cottage(47, 41 + 13, 5, 6, 'x', 1); cottage(25, 57, 6, 5, 'z', 1);
+  cottage(27, 41, 5, 5, 'z', 1); cottage(50, 56, 5, 6, 'x', 1); cottage(25, 57, 6, 5, 'z', 1);
 
   // market green
   const stall = (x: number, z: number, wd: number, dp: number, y = G) => { for (let i = 0; i < wd; i++) for (let k = 0; k < dp; k++) { w.set(x + i, y + 3, z + k, B.AWNING); } claim(x - 1, z - 1, x + wd, z + dp); };
@@ -254,7 +254,7 @@ export function generate(w: World, seed = 7): Sites {
   for (let i = 0; i < 6000 && nt < 88; i++) {
     const x = 6 + r.i(68), z = 6 + r.i(68), t = hi(x, z); if (t < 0 || w.get(x, t, z) !== B.TURF || w.get(x, t + 1, z)) continue;
     const den = noise2(x * 0.075, z * 0.075, S + 70), edge = Math.hypot(x - C, z - C);
-    const far = Math.hypot(x - 42, z - 50); if (far < 12 && r.n() < 0.93) continue; if (den < 0.4 && r.n() < 0.8) continue; if (keepD(x, z) < 13 && r.n() < 0.75) continue; if (x + z > 108 && r.n() < 0.6) continue;
+    if (Math.hypot(x - 59, z - 40) < 7.5) continue; const far = Math.hypot(x - 42, z - 50); if (far < 12 && r.n() < 0.93) continue; if (den < 0.4 && r.n() < 0.8) continue; if (keepD(x, z) < 13 && r.n() < 0.75) continue; if (x + z > 100 && r.n() < 0.86) continue; if (x + z > 88 && Math.abs(x - z + 14) < 9 && r.n() < 0.9) continue;
     if (!treeOk(x, z, 1)) continue;
     const pine = noise2(x * 0.09 + 5, z * 0.09, S + 71) > 0.5 || t > G + 4; taken[z * W + x] = 1; for (let j = -1; j <= 1; j++) for (let q = -1; q <= 1; q++) taken[(z + j) * W + x + q] = 1;
     if (pine) { const ht = 6 + r.i(4); for (let y = 1; y < ht - 1; y++) w.set(x, t + y, z, B.LOG, 4); for (let y = 2; y <= ht; y++) { const f = 1 - (y - 2) / (ht - 1), rad = y === ht ? 0 : Math.max(0.6, f * 2.7 * ((ht - y) % 2 ? 0.72 : 1.05)); const q = Math.ceil(rad); for (let j = -q; j <= q; j++) for (let k = -q; k <= q; k++) if (j * j + k * k <= rad * rad + 0.35 && !w.get(x + j, t + y, z + k)) w.set(x + j, t + y, z + k, B.PINE); } }
@@ -270,7 +270,7 @@ export function generate(w: World, seed = 7): Sites {
     const p = h01(x, 10, z, S), m = noise2(x * 0.2, z * 0.2, S + 80); if (p < 0.05 + m * 0.1) w.set(x, t + 1, z, B.FERN); else if (p > 0.9 && noise2(x * 0.17, z * 0.17, S + 81) > 0.5) w.set(x, t + 1, z, B.FLOWER, 0); else if (p > 0.978) w.set(x, t + 1, z, B.BUSH); else if (p > 0.965 && m > 0.5) w.set(x, t + 1, z, B.MUSHROOM);
   }
   return {
-    spawn: [40.5, G + 1, 51.5], beacon, mill, chimneys, mine: [58, G + 1, 36], falls, crystal,
+    spawn: [38.5, G + 1, 52.5], beacon, mill, chimneys, mine: [58, G + 1, 36], falls, crystal,
     folk: [{ x: 39, z: 52, r: 5, kind: 0 }, { x: 35, z: 55, r: 3, kind: 1 }, { x: 42, z: 50, r: 4, kind: 2 }, { x: 33, z: 29, r: 4, kind: 3 }, { x: 31, z: 30, r: 4, kind: 4 }, { x: 38, z: 59, r: 3, kind: 5 }, { x: 24, z: 59, r: 4, kind: 1 }, { x: 46, z: 50, r: 3, kind: 4 }],
     sheep: [[24, 49], [27, 52], [30, 54], [17, 47], [47, 63]], hens: [[41, 59], [43, 57], [34, 58], [48, 52]],
   };

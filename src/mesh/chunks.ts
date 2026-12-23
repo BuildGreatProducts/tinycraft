@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Geo } from './geo';
-import { emitBlock } from './shapes';
+import { DETAIL, emitBlock } from './shapes';
 import { CS, H, NC, World, idx, W } from '../world/world';
 import { B } from '../world/blocks';
 import { buildWater } from './water';
@@ -32,10 +32,14 @@ export class Chunks {
   *buildAll(): Generator<number> { let n = 0; for (let z = 0; z < NC; z++) for (let x = 0; x < NC; x++) { this.buildOne(x, z); yield ++n / (NC * NC); } this.count(); }
   count() { this.tris = 0; for (const c of this.list) if (c.mesh) this.tris += c.mesh.geometry.index!.count / 3; }
   mark(x: number, z: number) { for (const [i, j] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + i, Z = z + j; if (X < 0 || Z < 0 || X >= W || Z >= W) continue; this.list[((Z / CS) | 0) * NC + ((X / CS) | 0)].dirty = true; } }
+  private stale = new Set<number>(); private tickN = 0;
+  /** change how dense grass and leaves are; chunks catch up a few at a time */
+  setDetail(k: number) { if (k === DETAIL.k) return; DETAIL.k = k; for (let i = 0; i < this.list.length; i++) if (this.list[i].mesh) this.stale.add(i); }
   /** rebuild up to n dirty chunks, nearest to the action first */
   flush(px: number, pz: number, n = 2) {
     let did = 0;
-    while (did < n) { let best = -1, bd = 1e9; for (let i = 0; i < this.list.length; i++) if (this.list[i].dirty) { const cx = (i % NC) * CS + 4, cz = ((i / NC) | 0) * CS + 4, d = (cx - px) ** 2 + (cz - pz) ** 2; if (d < bd) { bd = d; best = i; } } if (best < 0) break; this.buildOne(best % NC, (best / NC) | 0); did++; }
+    while (did < n) { let best = -1, bd = 1e9; for (let i = 0; i < this.list.length; i++) if (this.list[i].dirty) { const cx = (i % NC) * CS + 4, cz = ((i / NC) | 0) * CS + 4, d = (cx - px) ** 2 + (cz - pz) ** 2; if (d < bd) { bd = d; best = i; } } if (best < 0) break; this.buildOne(best % NC, (best / NC) | 0); this.stale.delete(best); did++; }
+    if (!did && this.stale.size && ++this.tickN % 3 === 0) { const i = this.stale.values().next().value!; this.stale.delete(i); this.buildOne(i % NC, (i / NC) | 0); did++; }
     if (did) this.onRebuilt();
     return did;
   }

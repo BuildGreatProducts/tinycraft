@@ -26,6 +26,7 @@ export const U = {
   /** small light carried by the player: xyz + strength */
   uCarry: { value: new THREE.Vector4(0, -99, 0, 0) },
   uSoft: { value: 16 },
+  uRim: { value: null as THREE.Texture | null },
   /** block being worked on: xyz + progress; hovered block: xyz + strength */
   uMine: { value: new THREE.Vector4(0, -99, 0, 0) },
   uHover: { value: new THREE.Vector4(0, -99, 0, 0) },

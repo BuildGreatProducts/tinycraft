@@ -17,7 +17,7 @@ export const P = {
   path: [hex(0xa98d66), hex(0x9a7e5a), hex(0xb79b74), hex(0x8c7252)] as RGB[],
   sand: [hex(0xbfa67c), hex(0xb0966c), hex(0xcbb48a)] as RGB[],
   tile: [hex(0xa03c2a), hex(0xae4a33), hex(0x8c3024), hex(0xb85c42), hex(0x963528), hex(0x742820)] as RGB[],
-  tileTeal: [hex(0x47707a), hex(0x55808a), hex(0x3a5e6a), hex(0x6b9296), hex(0x41666f), hex(0x2e4a55)] as RGB[],
+  tileTeal: [hex(0x4a666c), hex(0x587378), hex(0x3d545e), hex(0x6c8582), hex(0x455d64), hex(0x32454e)] as RGB[],
   tileThatch: [hex(0xb8944f), hex(0xa58243), hex(0xc7a562), hex(0x94733b), hex(0xb08c4a), hex(0x7a5f32)] as RGB[],
   wood: [hex(0x8a6340), hex(0x7a5536), hex(0x9a7049), hex(0x6d4b30)] as RGB[],
   beam: [hex(0x5a3d28), hex(0x4d3322), hex(0x664730)] as RGB[],
@@ -30,6 +30,8 @@ export const P = {
   cream: hex(0xe8d8b4), iron: hex(0x4a4648), brass: hex(0xc9963f), copper: hex(0xc9693a), verd: hex(0x5aa08a),
   straw: [hex(0xd9b45a), hex(0xc79e46), hex(0xe6c673)] as RGB[],
 };
+/** density of grass and leaves, lowered on slower machines */
+export const DETAIL = { k: 1 };
 const R = new Rng(), R2 = new Rng();
 const vary = (c: RGB, r: Rng, a = 0.08): RGB => { const k = 1 + r.j(a), h = r.j(a * 0.35); return [c[0] * k + h, c[1] * k, c[2] * k - h]; };
 
@@ -369,7 +371,7 @@ function turfTop(g: Geo, w: Grid, x: number, y: number, z: number) {
   if (OPAQUE[above]) return;
   R.seed(x, y, z, 71);
   const lush = noise2(x * 0.32, z * 0.32, 44) * 0.75 + noise2(x * 1.1, z * 1.1, 45) * 0.5;
-  const n = Math.round(clamp(lush * 1.6 - 0.2, 0.16, 1) * 46);
+  const n = Math.round(clamp(lush * 1.6 - 0.2, 0.16, 1) * 46 * DETAIL.k);
   g.pen(K.BLADE, 0.05);
   for (let i = 0; i < n; i++) {
     const wx = x + R.n(), wz = z + R.n();
@@ -530,31 +532,34 @@ function leaves(g: Geo, w: Grid, x: number, y: number, z: number, id: number) {
   const cx = x + 0.5 + (pine ? ox0 * 0.12 + R.j(0.06) : R.j(0.2)), cy = y + (pine ? 0.42 : 0.5 + R.j(0.16)), cz = z + 0.5 + (pine ? oz0 * 0.12 + R.j(0.06) : R.j(0.2)), rr = pine ? R.r(0.66, 0.78) : R.r(0.62, 0.84);
   const sqy = pine ? (tip ? 1.35 : 0.62) : R.r(0.78, 0.95), taper = pine && tip ? 0.75 : pine ? 0.25 : 0, droop = pine && !tip ? 0.34 : 0;
   g.pen(K.LEAF, 0.05);
+  // light the canopy as one soft mass: normals lean towards the outside of the whole tree
+  let hx = 0, hy = 0, hz = 0; for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) for (let i = -1; i <= 1; i++) if (isLeaf(w.get(x + i, y + j, z + k))) { hx -= i; hy -= j; hz -= k; }
+  { const l = Math.hypot(hx, hy, hz); if (l > 0.5) { const q = Math.min(1, l / 6) / l; hx *= q; hy *= q; hz *= q; } } hy += 0.25; const deep = 0.80 + 0.26 * Math.max(-1, Math.min(1, hy));
   const core = pal[1];
   g.gloss = 0.5; // marks the flocked core for the shader
   // core: low-poly ball
   const rows: number[][] = [];
-  for (let j = 0; j <= 4; j++) { const f = (j / 4) * Math.PI, yy = -Math.cos(f), q = Math.sin(f) * (1 - taper * Math.max(0, yy) * 0.8), row: number[] = []; for (let i = 0; i < 7; i++) { const a = (i / 7) * 6.283 + j * 0.45, k = rr * (0.78 + 0.32 * h01(x * 7 + i, y * 5 + j, z)); g.sway = 0.25; row.push(g.v(cx + Math.cos(a) * q * k, cy + yy * k * sqy - droop * Math.max(0, Math.cos(a) * ox0 + Math.sin(a) * oz0) * q, cz + Math.sin(a) * q * k, Math.cos(a) * q, yy + 0.2, Math.sin(a) * q, core, 0.7 + 0.45 * (yy * 0.5 + 0.5))); } rows.push(row); }
+  for (let j = 0; j <= 4; j++) { const f = (j / 4) * Math.PI, yy = -Math.cos(f), q = Math.sin(f) * (1 - taper * Math.max(0, yy) * 0.8), row: number[] = []; for (let i = 0; i < 7; i++) { const a = (i / 7) * 6.283 + j * 0.45, k = rr * (0.70 + 0.44 * h01(x * 7 + i, y * 5 + j, z)); g.sway = 0.25; row.push(g.v(cx + Math.cos(a) * q * k, cy + yy * k * sqy - droop * Math.max(0, Math.cos(a) * ox0 + Math.sin(a) * oz0) * q, cz + Math.sin(a) * q * k, Math.cos(a) * q * 0.55 + hx, yy * 0.55 + 0.1 + hy, Math.sin(a) * q * 0.55 + hz, core, deep * (0.62 + 0.5 * (yy * 0.5 + 0.5)))); } rows.push(row); }
   g.gloss = 0.05;
   for (let j = 0; j < 4; j++) for (let i = 0; i < 7; i++) { const i2 = (i + 1) % 7; g.q(rows[j][i], rows[j + 1][i], rows[j + 1][i2], rows[j][i2]); }
   // leaves
-  const n = 34 + open * 17;
+  const n = Math.round((34 + open * 17) * DETAIL.k), fat = DETAIL.k < 1 ? 1.3 : 1;
   for (let i = 0; i < n; i++) {
     const yy = R.r(-0.72, 1), a = R.n() * 6.283, q = Math.sqrt(1 - yy * yy);
     let nx = Math.cos(a) * q, ny = yy, nz = Math.sin(a) * q;
     // do not waste leaves inside the canopy
     const bx = w.get(Math.floor(cx + nx * 0.95), Math.floor(cy + ny * 0.95), Math.floor(cz + nz * 0.95));
     if (isLeaf(bx) && R.n() < 0.7) continue;
-    const k = rr * R.r(0.86, 1.13), tp = 1 - taper * Math.max(0, ny) * 0.8, px = cx + nx * k * tp, py = cy + ny * k * sqy - droop * Math.max(0, nx * ox0 + nz * oz0), pz = cz + nz * k * tp;
-    const s = (id === B.PINE ? 0.066 : 0.07) * R.r(0.7, 1.45);
+    const k = rr * R.r(0.84, 1.22), tp = 1 - taper * Math.max(0, ny) * 0.8, px = cx + nx * k * tp, py = cy + ny * k * sqy - droop * Math.max(0, nx * ox0 + nz * oz0), pz = cz + nz * k * tp;
+    const s = (id === B.PINE ? 0.068 : 0.078) * R.r(0.7, 1.45) * fat;
     // leaf frame: random tangent, tilted
     let tx = R.j(1), ty = R.j(0.6) - (id === B.PINE ? 0.5 : 0.1), tz = R.j(1); const dt = tx * nx + ty * ny + tz * nz; tx -= nx * dt * 0.7; ty -= ny * dt * 0.7; tz -= nz * dt * 0.7;
     let l = Math.hypot(tx, ty, tz) || 1; tx /= l; ty /= l; tz /= l;
     let ox = ny * tz - nz * ty, oy = nz * tx - nx * tz, oz = nx * ty - ny * tx; l = Math.hypot(ox, oy, oz) || 1; ox /= l; oy /= l; oz /= l;
-    const c = vary(R.pick(pal), R, 0.12), sh = 0.72 + 0.4 * (ny * 0.5 + 0.5);
+    const c = vary(R.pick(pal), R, 0.12), sh = deep * (0.66 + 0.46 * (ny * 0.5 + 0.5));
     const L = s * (id === B.PINE ? 2.1 : 1.5), wd = s * (id === B.PINE ? 0.5 : 0.8);
     g.sway = 0.3 + R.n() * 0.4;
-    const N = [nx + R.j(0.35), ny + 0.25 + R.j(0.3), nz + R.j(0.35)];
+    const N = [nx * 0.6 + hx + R.j(0.35), ny * 0.6 + hy + 0.15 + R.j(0.3), nz * 0.6 + hz + R.j(0.35)];
     const p0 = g.v(px - tx * L, py - ty * L, pz - tz * L, N[0], N[1], N[2], c, sh * 0.8), p1 = g.v(px + ox * wd, py + oy * wd, pz + oz * wd, N[0], N[1], N[2], c, sh);
     const p2 = g.v(px + tx * L, py + ty * L, pz + tz * L, N[0], N[1], N[2], c, sh * 1.12), p3 = g.v(px - ox * wd, py - oy * wd, pz - oz * wd, N[0], N[1], N[2], c, sh);
     g.q(p0, p1, p2, p3);
