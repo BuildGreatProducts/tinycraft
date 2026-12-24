@@ -60,6 +60,9 @@ const FRAG_WORLD = /* glsl */ `
 ${COMMON}
 varying vec3 vW, vN; varying vec4 vC, vE; varying float vD;
 uniform vec4 uTint, uMine, uHover; uniform float uFlash; uniform float uOpacity;
+#ifdef GHOST
+uniform vec4 uGhost;
+#endif
 void main(){
   int k = int(vE.x+0.5);
   float glow = vE.y/255.0, gloss = vE.w/255.0;
@@ -139,6 +142,11 @@ void main(){
   #ifdef CUTAWAY
   if(uHover.w>0.0){ vec3 q=vW-uHover.xyz; if(all(greaterThan(q,vec3(-0.14)))&&all(lessThan(q,vec3(1.14)))){ vec3 e=abs(q-0.5); float m1=max(e.x,max(e.y,e.z)), m3=min(e.x,min(e.y,e.z)), m2=e.x+e.y+e.z-m1-m3; col+=(vec3(0.30,0.26,0.17)*(uSunCol.g*0.12+0.25)+col*0.12)*uHover.w*(0.35+1.7*smoothstep(0.38,0.52,m2)); } }
   #endif
+  #ifdef GHOST
+  { // somebody remembered: wound out of thread, brighter at the edges, never quite all there
+    float row=fract(vW.y*13.0+sin((vW.x+vW.z)*7.0)*0.12); if(ign(gl_FragCoord.xy)>uGhost.w*(0.55+0.45*smoothstep(0.05,0.35,row))) discard;
+    float l=dot(alb,vec3(0.3,0.6,0.1)); col=uGhost.rgb*(0.22+l*1.5+fr*2.6)*(0.72+0.4*smoothstep(0.1,0.5,row))*(0.94+0.06*sin(uTime*5.0+vW.y*9.0)); if(k==8) col*=0.4; }
+  #endif
   col = mix(col, uTint.rgb, uTint.a); col += uFlash;
   col = fogged(col, vW, vD);
   if(!(dot(col,col)<1.0e6)) col = uFog*0.5;
@@ -168,6 +176,8 @@ export function worldMaterial(cut = false) {
     uniforms: { ...U, uTint: { value: new THREE.Vector4(0, 0, 0, 0) }, uFlash: { value: 0 }, uOpacity: { value: 1 } }, side: THREE.DoubleSide,
   });
 }
+/** people who are only remembered */
+export function ghostMaterial(c: [number, number, number]) { const m = worldMaterial(false); m.defines = { GHOST: 1 }; m.uniforms.uGhost = { value: new THREE.Vector4(c[0], c[1], c[2], 0) }; return m; }
 /** The far skin: same light, no volumes, no fine carving. */
 const FRAG_FAR = /* glsl */ `
 ${COMMON}

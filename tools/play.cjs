@@ -6,7 +6,7 @@ const { chromium } = require('playwright'); const path = require('path');
   const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const page = await (await b.newContext({ viewport: { width: +w, height: +h }, deviceScaleFactor: +dpr, hasTouch: process.env.TOUCH === '1' })).newPage(); let bad = 0;
   page.on('console', (m) => { if (m.type() !== 'debug') console.log(m.type(), m.text().slice(0, 700)); }); page.on('pageerror', (e) => { bad++; console.log('PAGEERR', (e.stack || e.message).slice(0, 700)); });
-  await page.goto((process.env.URL || 'http://localhost:5199/') + '?dev'); await page.waitForFunction('window.READY', null, { timeout: 200000 });
+  await page.goto((process.env.URL || 'http://localhost:5199/') + '?dev'); for (let i = 0; !(await page.evaluate('!!window.READY')); i++) { if (bad || i > 600) { console.log('never got going'); await b.close(); process.exit(1); } await page.waitForTimeout(150); }
   const run = (f, a) => page.evaluate(f, a); const sim = (s) => run((s) => { for (let i = 0; i < s * 30; i++) step(1 / 30, false); }, s);
   // let the workers finish whatever is around the player
   const settle = async (r = 150) => { for (let i = 0; i < 400; i++) { const ok = await run((r) => { G.stream.update(G.pb.x, G.pb.z, 0.4, 200); return !G.stream.busyJobs && G.stream.ready(G.pb.x, G.pb.z, Math.min(r, G.stream.near - 9)) >= 1; }, r); if (ok) return; await page.waitForTimeout(40); } console.log('settle timed out'); };

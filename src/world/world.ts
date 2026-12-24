@@ -33,7 +33,7 @@ export class World implements Grid {
   private sx = new Int32Array(TN * TN).fill(1 << 30); private sz = new Int32Array(TN * TN).fill(1 << 30);
   /** everything ever changed by hand: tile -> cell -> id | meta<<8 */
   edits = new Map<number, Map<number, number>>();
-  listeners: ChangeFn[] = [];
+  listeners: ChangeFn[] = []; /** goes up with every change */ version = 0;
   /** 2-unit map of where there is rock underfoot, for cutaways */
   land = new Uint8Array(128 * 128); landDirty = true;
 
@@ -57,7 +57,7 @@ export class World implements Grid {
   set(x: number, y: number, z: number, b: number, m = 0) {
     if (y < 0 || y >= H) return; const on = this.loaded(x, z), i = idx(x, y, z), was = on ? this.id[i] : -1; if (on) { if (was === b && this.meta[i] === m) return; this.id[i] = b; this.meta[i] = m; }
     const k = tkey(x >> 4, z >> 4); let e = this.edits.get(k); if (!e) this.edits.set(k, (e = new Map())); e.set(tidx(x, y, z), b | (m << 8));
-    if (on) for (const l of this.listeners) l(x, y, z, was, b);
+    this.version++; if (on) for (const l of this.listeners) l(x, y, z, was, b);
   }
   /** highest solid cell in a column at or below `from` */
   top(x: number, z: number, from = H - 1): number { for (let y = from; y >= 0; y--) if (this.solid(x, y, z)) return y; return -1; }

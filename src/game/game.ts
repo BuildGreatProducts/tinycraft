@@ -23,6 +23,9 @@ import { Props, Thing } from './props';
 import { Travel } from './travel';
 import { Magic, THREADS } from './magic';
 import { Realm } from './realm';
+import { Near } from './near';
+import { Spot, Story } from '../story/story';
+import { picture } from '../story/tapestry';
 import { clamp, damp, lerp, smooth } from '../core/rng';
 
 interface Drop { m: THREE.Mesh; b: Body; key: string; age: number; dead: boolean }
@@ -32,15 +35,16 @@ const PIP: Look = { skin: 0, coat: hex(0xb9781f), under: hex(0x5a6b58), trim: he
 export const REACH = 5.6; const SAVE = 'thimblekeep.save.v2', SAVE1 = 'thimblekeep.save.v1';
 
 export class Game {
-  w = new World(); stream!: Stream; life!: Life; props!: Props; travel!: Travel; magic!: Magic; realm!: Realm; private backdrop!: THREE.Object3D; scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(20, 1, 5, 1300); pipe: Pipeline; inv = new Inventory(); errands = new Errands(); sim!: WaterSim;
+  w = new World(); stream!: Stream; life!: Life; props!: Props; travel!: Travel; magic!: Magic; realm!: Realm; story!: Story; /** what E would do */ prompts!: Near; private backdrop!: THREE.Object3D; scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(20, 1, 5, 1300); pipe: Pipeline; inv = new Inventory(); errands = new Errands(); sim!: WaterSim;
   chips!: Chips; /** every spell, spark and splash */ fx: Spells = new Spells(this); puffs = new Puffs(this.fx.s); birds = new Birds();
   pip!: Figure; pb!: Body; pyaw = 0; hp = 6; hurtT = 0; safe: [number, number, number] = [0, 0, 0]; stepAcc = 0; toolShown = ''; dead = 0; best = 0; regen = 0;
   drops: Drop[] = []; told = new Set<string>(); touchy = false; hint = ''; private warping = false; private land0 = { x: 0, z: 0 };
   // camera
-  yaw = Math.PI / 4; yawT = Math.PI / 4; view = 25; viewT = 25; pitch = 0.62; focus = new THREE.Vector3(); shake = 0; mode: 'title' | 'play' = 'title'; titleT = 0; cut = 0;
+  /** look here instead of at the player, while somebody is talking */ shot: { x: number; y: number; z: number; view: number; k?: number } | null = null;
+  yaw = Math.PI / 4; yawT = Math.PI / 4; view = 25; viewT = 25; pitch = 0.62; focus = new THREE.Vector3(); shake = 0; /** 0 keeps the camera still */ shaky = 1; mode: 'title' | 'play' = 'title'; titleT = 0; cut = 0;
   // input
   keys = new Set<string>(); mouse = { x: 0, y: 0, l: false, r: false, on: false }; stick = { x: 0, z: 0 }; jumpBuf = 0; coyote = 0; paused = false; touchBuild = false;
-  hover: Hit | null = null; hoverBeast: Being | Thing | null = null; hold: null = null; mine = { k: -1, p: 0, tick: 0 }; placeCd = 0; brackets!: THREE.Group; ghost: THREE.Mesh | null = null; ghostKey = ''; ghostMat = worldMaterial(false);
+  hover: Hit | null = null; hoverBeast: Being | Thing | null = null; hoverSpot: Spot | null = null; hold: null = null; mine = { k: -1, p: 0, tick: 0 }; placeCd = 0; brackets!: THREE.Group; ghost: THREE.Mesh | null = null; ghostKey = ''; ghostMat = worldMaterial(false);
   photo = false; time = 0.31; dayLen = 780; freeze = false; now = 0; private queue: { t: number; f: () => void }[] = []; private emitT = 0; private growT = 0; private saveT = 0; private lampLevel = 1; cave = 0; lit = false;
   ui: { toast(s: string): void; hp(): void; bubble(o: THREE.Vector3, s: string, f: Folk): void; pop(key: string): void; fade(v: number): void; ride(k: string): void; map(mode: 'look' | 'gate' | 'balloon', from?: string): void; needle(dry?: boolean): void; cast(n: string): void; coins(n: number): void; banner(t: string, s: string): void; learn(t: string, s: string): void; shop(f: Folk): void } = { toast() {}, hp() {}, bubble() {}, pop() {}, fade() {}, ride() {}, map() {}, needle() {}, cast() {}, coins() {}, banner() {}, learn() {}, shop() {} };
   dropMat = flat(); private icons = new Map<string, string>(); flashMat: Figure | null = null;
@@ -49,7 +53,7 @@ export class Game {
 
   async load(progress: (v: number, s: string) => void) {
     const tick = (ms = 0) => new Promise<void>((f) => setTimeout(f, ms)); progress(0.04, 'Unrolling the map'); await tick(); const saved = this.readSave(); U.uDetail.value = makeDetailTexture(); progress(0.1, 'Mixing paint'); await tick();
-    const st = (this.stream = new Stream(this.w, this.r, worldMaterial(true), farMaterial(), waterMaterial())); U.uVolA.value = st.light.texA; U.uVolB.value = st.light.texB; U.uCover.value = st.coverTex; U.uLand.value = st.landTex; this.life = new Life(this); this.props = new Props(this); this.travel = new Travel(this); this.magic = new Magic(this); this.realm = new Realm(this); this.sim = new WaterSim(this.w);
+    const st = (this.stream = new Stream(this.w, this.r, worldMaterial(true), farMaterial(), waterMaterial())); U.uVolA.value = st.light.texA; U.uVolB.value = st.light.texB; U.uCover.value = st.coverTex; U.uLand.value = st.landTex; this.life = new Life(this); this.props = new Props(this); this.travel = new Travel(this); this.magic = new Magic(this); this.realm = new Realm(this); this.story = new Story(this); this.prompts = new Near(this); this.sim = new WaterSim(this.w);
     if (saved) { if (saved.v === 2) this.w.unpack(saved.edits); else this.w.unpackV1(saved.edits); }
     st.onTile = (tx, tz, e) => { this.life.arrive(tx, tz, e); this.props.arrive(tx, tz, e); }; st.onGone = (tx, tz) => { this.life.leave(tx, tz); this.props.leave(tx, tz); }; st.onRebuilt = () => { this.fixLayers(); this.pipe.staticSoon = true; };
     this.w.listeners.push((x, y, z, was, now) => { st.mark(x, z); if (was !== B.WATER || now !== B.WATER) this.sim.wake(x, y, z); this.pipe.staticSoon = true; });
@@ -65,10 +69,10 @@ export class Game {
     const sp: number[] = saved?.pos ?? HOME.spawn; this.pip = new Figure(PIP); this.pb = body(sp[0], sp[1] + 0.05, sp[2]); this.safe = [sp[0], sp[1], sp[2]]; this.dropIn = !!saved; this.scene.add(this.pip.root); this.pyaw = 0.8; const T = this.travel, M = this.magic, R = this.realm;
     if (saved) {
       this.inv.slots = saved.slots; this.inv.tools = new Set(saved.tools); this.time = saved.time; this.lit = !!saved.lit; this.hp = saved.hp ?? 6;
-      if (saved.v === 2) { this.errands.done = new Set(saved.done); this.errands.n = saved.n; R.seen = new Set(saved.seen); R.gates = new Set(saved.gates); R.explored = new Set(saved.expl); R.coins = saved.coins; R.mark = saved.mark ?? null; M.lv = saved.lv; M.charge = saved.charge; M.needle = saved.needle ?? []; M.loomed = !!saved.loomed; T.own = saved.own; T.last = saved.last ?? 'horse'; T.boat = saved.boat ?? null; T.restore(); this.told = new Set(saved.told ?? []); for (const t of saved.tmp ?? []) this.w.set(t.x, t.y, t.z, t.id, t.meta); }
-      else this.errands.fromV1(saved.err?.[0] ?? 0, saved.err?.[1] ?? 0);
+      if (saved.v === 2) { this.errands.done = new Set(saved.done); R.seen = new Set(saved.seen); R.gates = new Set(saved.gates); R.explored = new Set(saved.expl); R.coins = saved.coins; R.mark = saved.mark ?? null; M.lv = saved.lv; M.charge = saved.charge; M.needle = saved.needle ?? []; M.loomed = !!saved.loomed; T.own = saved.own; T.last = saved.last ?? 'horse'; T.boat = saved.boat ?? null; T.restore(); this.told = new Set(saved.told ?? []); for (const t of saved.tmp ?? []) this.w.set(t.x, t.y, t.z, t.id, t.meta); }
+      else this.errands.fromV1(saved.err?.[0] ?? 0, saved.err?.[1] ?? 0); this.story.load(saved.story);
     }
-    this.errands.already = (id) => (id === 'road' ? R.seen.has('brindlewick') : id === 'capital' ? R.seen.has('candlemarch') : id === 'horse' ? T.own.horse !== null : id === 'dragon' ? T.own.dragon !== null : id === 'thread' ? M.lv[2] > 0 : id === 'embers' ? M.lv[0] > 0 : id === 'dews' ? M.lv[1] > 0 : id === 'moons' ? M.lv[4] > 0 : id === 'beacon' ? this.lit : false);
+    this.errands.already = (id) => (id === 'road' ? R.seen.has('brindlewick') : id === 'capital' ? R.seen.has('candlemarch') : id === 'horse' ? T.own.horse !== null : id === 'dragon' ? T.own.dragon !== null : id === 'thread' ? M.lv[2] > 0 : id === 'embers' ? M.lv[0] > 0 : id === 'dews' ? M.lv[1] > 0 : id === 'moons' ? M.lv[4] > 0 : id === 'beacon' ? this.lit : id === 'log' ? this.inv.count('log') >= 3 : id === 'plank' ? this.inv.count('plank') >= 4 : false);
     this.chips = new Chips(this.w); this.scene.add(this.chips.mesh, this.birds.group); this.focus.set(this.pb.x, this.pb.y + 1, this.pb.z); this.land0 = { x: this.pb.x, z: this.pb.z };
   }
   /** a fade, a long jump, and a fade back once the new ground is there */
@@ -93,11 +97,22 @@ export class Game {
     r.setRenderTarget(null); r.autoClear = false; rt.dispose(); U.uSunDir.value.copy(sun); U.uShadowM.value.copy(keepS); this.pipe.staticDirty = true;
   }
 
+  private faces = new Map<string, string>();
+  /** a likeness of somebody, for when they speak */
+  portrait(id: string, look: Look | null): string {
+    const had = this.faces.get(id); if (had !== undefined) return had; if (!look) { let q = ''; if (id === 'tree') { const p = picture('elder', 14), c = document.createElement('canvas'); c.width = c.height = 14 * 13; c.getContext('2d')!.drawImage(p, 14 * 5, 0, 14 * 13, 14 * 13, 0, 0, 14 * 13, 14 * 13); q = c.toDataURL(); } this.faces.set(id, q); return q; }
+    const S = 208, r = this.r, rt = new THREE.WebGLRenderTarget(S, S, { samples: 4 }), sc = new THREE.Scene(), f = new Figure({ ...look, scale: 1 }), O = new THREE.Vector3(Math.floor(this.pb.x), 70, Math.floor(this.pb.z)), buf = new Uint8Array(S * S * 4), cv = document.createElement('canvas'); cv.width = cv.height = S; const cx = cv.getContext('2d')!, im = cx.createImageData(S, S);
+    applySky(0.42); const keep = [U.uFocusDist.value, U.uShadowM.value.clone()] as const; U.uSunDir.value.set(-0.62, 0.55, 0.56).normalize(); U.uFocusDist.value = 100; U.uShadowM.value.makeTranslation(9, 9, 9); U.uSunCol.value.multiplyScalar(0.5); U.uSky.value.multiplyScalar(0.62); f.root.position.copy(O); f.root.rotation.y = -0.34; f.head.rotation.y = 0.12; sc.add(f.root); f.root.updateMatrixWorld(true);
+    const bb = new THREE.Box3().setFromObject(f.head), top = Math.max(1.12, bb.max.y - O.y), low = 0.44, h = (top - low) / 2 + 0.05, cam = new THREE.OrthographicCamera(-h, h, h, -h, 0.1, 20); cam.position.set(O.x, O.y + (top + low) / 2 + 0.75, O.z + 5); cam.lookAt(O.x, O.y + (top + low) / 2, O.z); cam.layers.enableAll(); cam.updateMatrixWorld();
+    r.setRenderTarget(rt); r.setClearColor(0, 0); const ac = r.autoClear; r.autoClear = true; r.clear(); r.render(sc, cam); r.readRenderTargetPixels(rt, 0, 0, S, S, buf); r.setRenderTarget(null); r.autoClear = ac; rt.dispose(); U.uFocusDist.value = keep[0]; U.uShadowM.value.copy(keep[1]); applySky(this.time);
+    const g = (v: number) => 255 * Math.min(1, Math.pow(v / 255, 1 / 2.05)); for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const a = ((S - 1 - y) * S + x) * 4, b = (y * S + x) * 4; im.data[b] = g(buf[a]); im.data[b + 1] = g(buf[a + 1]); im.data[b + 2] = g(buf[a + 2]); im.data[b + 3] = buf[a + 3]; } cx.putImageData(im, 0, 0); const q = cv.toDataURL('image/png'); this.faces.set(id, q); return q;
+  }
+
   /* ---------------------------------------------------------------- saving */
   private readSave(): any { for (const k of [SAVE, SAVE1]) try { const s = localStorage.getItem(k); const v = s && JSON.parse(s); if (v && Array.isArray(v.pos) && Array.isArray(v.slots) && v.edits) return v; } catch { /* damaged or unavailable: try the older one */ } return null; }
   save() {
     if (this.warping) return; const T = this.travel, M = this.magic, R = this.realm, grounded = !T.ride || (T.ride.kind !== 'skiff' && T.ride.kind !== 'balloon' && !T.flying); void grounded;
-    try { localStorage.setItem(SAVE, JSON.stringify({ v: 2, edits: this.w.pack(), pos: this.safe.map((v) => Math.round(v * 100) / 100), slots: this.inv.slots, tools: [...this.inv.tools], done: [...this.errands.done], n: this.errands.n, time: this.time, lit: this.lit, hp: this.hp, seen: [...R.seen], gates: [...R.gates], expl: [...R.explored], coins: R.coins, mark: R.mark, lv: M.lv, charge: M.charge, needle: M.needle, loomed: M.loomed, own: T.own, last: T.last, boat: T.boat, told: [...this.told], tmp: M.tmp.map(({ x, y, z, id, meta }) => ({ x, y, z, id, meta })) })); } catch { /* storage may be unavailable */ }
+    try { localStorage.setItem(SAVE, JSON.stringify({ v: 2, edits: this.w.pack(), pos: this.safe.map((v) => Math.round(v * 100) / 100), slots: this.inv.slots, tools: [...this.inv.tools], done: [...this.errands.done], story: this.story.save(), time: this.time, lit: this.lit, hp: this.hp, seen: [...R.seen], gates: [...R.gates], expl: [...R.explored], coins: R.coins, mark: R.mark, lv: M.lv, charge: M.charge, needle: M.needle, loomed: M.loomed, own: T.own, last: T.last, boat: T.boat, told: [...this.told], tmp: M.tmp.map(({ x, y, z, id, meta }) => ({ x, y, z, id, meta })) })); } catch { /* storage may be unavailable */ }
   }
   hasSave() { return !!this.readSave(); }
   wipe() { try { localStorage.removeItem(SAVE); localStorage.removeItem(SAVE1); } catch { /* ignore */ } }
@@ -109,17 +124,20 @@ export class Game {
   private ray = new THREE.Raycaster(); private v2 = new THREE.Vector2();
   private inCut(x: number, y: number, z: number, leaf = false) { if (this.cut < 0.5) return false; const c = U.uCutPos.value, d = U.uCutDir.value, rx = x + 0.5 - c.x, ry = y + 0.5 - c.y, rz = z + 0.5 - c.z, t = rx * d.x + ry * d.y + rz * d.z; if (t < 0.45 || ry < (leaf ? -0.9 : 0.5)) return false; const px = rx - d.x * t, py = (ry - d.y * t) * 0.85, pz = rz - d.z * t; return Math.hypot(px, py, pz) < (2.0 + t * 0.14) * U.uCut.value; }
   pick() {
-    this.hover = null; this.hoverBeast = null; this.hint = ''; if (!this.mouse.on || this.mode !== 'play' || this.paused) return; this.v2.set((this.mouse.x / innerWidth) * 2 - 1, 1 - (this.mouse.y / innerHeight) * 2); this.ray.setFromCamera(this.v2, this.cam); const o = this.ray.ray.origin, d = this.ray.ray.direction; const w = this.w;
+    this.hover = null; this.hoverBeast = null; this.hoverSpot = null; this.hint = ''; if (!this.mouse.on || this.mode !== 'play' || this.paused) return; this.v2.set((this.mouse.x / innerWidth) * 2 - 1, 1 - (this.mouse.y / innerHeight) * 2); this.ray.setFromCamera(this.v2, this.cam); const o = this.ray.ray.origin, d = this.ray.ray.direction; const w = this.w;
     // creatures first
     let bd = 0.42; const test = (e: any, y: number, rad: number) => { const px = e.b.x - o.x, py = e.b.vis + y - o.y, pz = e.b.z - o.z, t = px * d.x + py * d.y + pz * d.z, q = Math.hypot(px - d.x * t, py - d.y * t, pz - d.z * t) / rad; if (q < 1 && q * 0.42 < bd && Math.hypot(e.b.x - this.pb.x, e.b.z - this.pb.z) < 4.2 + rad) { bd = q * 0.42; this.hoverBeast = e; } };
     const L = this.life, sz0: Record<string, [number, number]> = { sheep: [0.4, 0.5], hen: [0.25, 0.3], horse: [0.8, 0.95], deer: [0.6, 0.6], cat: [0.2, 0.3], mossback: [1, 1.5], dragon: [1.2, 1.7] }; for (const g of L.gloams) test(g, 0.35, 0.6); for (const b of L.beasts) if (!this.travel.on(b)) test(b, ...sz0[b.kind]); for (const f of L.folk) test(f, 0.6, 0.45); for (const t of this.props.things) if (t.id !== this.props.gone) test(t, t.hy, t.rad); if (this.travel.parked) test(this.travel.parked, 0.5, 1.1);
-    const e = this.hoverBeast as Being | Thing | null; if (e) this.hint = e.kind === 'folk' ? (e.role === 'trader' ? `Trade with ${e.name}` : e.role === 'stable' ? `${e.name}, who keeps the horses` : `Talk to ${e.name}`) : e.kind === 'horse' || e.kind === 'mossback' ? 'Ride' : e.kind === 'dragon' ? (e.tame || this.travel.own.dragon === null ? (e.tame ? 'Ride' : 'Hold out emberstone') : 'Let it sleep') : e.kind === 'thing' ? (e.what === 'balloon' ? 'Take the balloon' : 'Board the skiff') : '';
+    if (!this.hoverBeast) for (const s of this.story.spots) { const px = s.x - o.x, py = s.y + 0.6 - o.y, pz = s.z - o.z, t = px * d.x + py * d.y + pz * d.z; if (Math.hypot(px - d.x * t, py - d.y * t, pz - d.z * t) < 0.75) this.hoverSpot = s; }
+    const e = this.hoverBeast as Being | Thing | null; if (e) this.hint = this.prompts.label(e)[0]; if (this.hoverSpot) this.hint = this.hoverSpot.label;
     const start = d.y < 0 ? Math.max(0, (H - o.y) / Math.min(-0.05, d.y)) : 0; const sx = o.x + d.x * start, sy = o.y + d.y * start - 0.001, sz = o.z + d.z * start;
     w.ray(sx, sy, sz, d.x, d.y, d.z, 190, (x, y, z, t, nx, ny, nz) => {
       const id = w.get(x, y, z); if (!id || id === B.WATER || y < 1) return false; if (this.inCut(x, y, z, isLeaf(id))) return false; const df = BLOCKS[id];
       if (!df.opaque && (df.plant || df.h < 1 || id === B.LANTERN || id === B.FENCE || id === B.FLAG || id === B.CAMPFIRE)) { const hh = df.plant ? 0.55 : id === B.CAMPFIRE ? 0.5 : id === B.LANTERN ? 1.1 : df.h, m = id === B.LANTERN || id === B.FENCE || id === B.FLAG ? 0.28 : 0.08; const lo = [x + m, y, z + m], hi = [x + 1 - m, y + hh, z + 1 - m], S = [sx, sy, sz], D = [d.x, d.y, d.z]; let t0 = 0, t1 = 1e9; for (let k = 0; k < 3; k++) { const a = (lo[k] - S[k]) / D[k], b = (hi[k] - S[k]) / D[k]; t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b)); } if (t0 > t1) return false; if (nx === 0 && nz === 0) ny = 1; }
-      const p = this.pb, dist = Math.hypot(x + 0.5 - p.x, (y + 0.5 - p.y - 0.6) * 0.85, z + 0.5 - p.z); this.hover = { x, y, z, nx, ny, nz, id, reach: dist < REACH }; if (dist < REACH && !e) this.hint = this.realm.hint(x, y, z, id); return true;
+      const p = this.pb, dist = Math.hypot(x + 0.5 - p.x, (y + 0.5 - p.y - 0.6) * 0.85, z + 0.5 - p.z); this.hover = { x, y, z, nx, ny, nz, id, reach: dist < REACH }; if (dist < REACH && !e && !this.hoverSpot) this.hint = this.realm.hint(x, y, z, id); return true;
     });
+    // somewhere a block is wanted: pointing roughly at it is enough
+    for (const [x, y, z] of this.story.first.wish()) { const S = [o.x, o.y, o.z], D = [d.x, d.y, d.z], c = [x, y, z], m = 0.16; let a = 0, b = 1e9; for (let k = 0; k < 3; k++) { const u = (c[k] - m - S[k]) / D[k], v = (c[k] + 1 + m - S[k]) / D[k]; a = Math.max(a, Math.min(u, v)); b = Math.min(b, Math.max(u, v)); } if (a > b) continue; const p = this.pb; this.hover = { x, y, z, nx: 0, ny: 0, nz: 0, id: 0, reach: Math.hypot(x + 0.5 - p.x, y - p.y - 0.1, z + 0.5 - p.z) < REACH }; break; }
   }
 
   /* ---------------------------------------------------------------- blocks */
@@ -171,8 +189,9 @@ export class Game {
 
   interact(e: Being | Thing) {
     this.pip.strike(); const p = this.pb; if (e.kind === 'gloam') return; this.pyaw = Math.atan2(e.b.x - p.x, e.b.z - p.z); if (e.kind === 'thing') { this.travel.board(e); return; }
-    if (e.kind === 'folk') { e.f.talk = 1.2; e.wait = 3; e.yaw = Math.atan2(p.x - e.b.x, p.z - e.b.z); audio.babble(e.b, e.voice, 6 + ((Math.random() * 4) | 0)); if (e.role === 'trader') { this.ui.shop(e); return; } if (e.role === 'stable' && this.travel.own.horse === null) { this.ui.bubble(new THREE.Vector3(), 'Any with a saddle on. Bring it back or do not, they know the way.', e); return; } this.ui.bubble(new THREE.Vector3(e.b.x, e.b.y + 1.55, e.b.z), this.realm.talk(e), e); return; }
+    if (e.kind === 'folk' && e.who) { void this.story.talk(e); return; } if (e.kind === 'folk') { e.f.talk = 1.2; e.wait = 3; e.yaw = Math.atan2(p.x - e.b.x, p.z - e.b.z); audio.babble(e.b, e.voice, 6 + ((Math.random() * 4) | 0)); if (e.role === 'trader') { this.ui.shop(e); return; } if (e.role === 'stable' && this.travel.own.horse === null) { this.ui.bubble(new THREE.Vector3(), 'Any with a saddle on. Bring it back or do not, they know the way.', e); return; } this.ui.bubble(new THREE.Vector3(e.b.x, e.b.y + 1.55, e.b.z), this.realm.talk(e), e); return; }
     const k = e.kind; if (k === 'horse' || k === 'dragon' || k === 'mossback') { this.travel.mount(e); return; }
+    if (e.id === 'admiral') { audio.sheep(e.b); e.follow = 60; e.wait = 0; this.fx.hearts(e.b.x, e.b.y + 0.8, e.b.z, 3); this.ui.toast('Admiral inspects you, and falls in behind'); return; }
     if (k === 'sheep') { audio.sheep(e.b); const s = e.m as Sheep; if (s.shorn <= 0) { s.shorn = 75; for (let i = 0; i < 1 + ((Math.random() * 2) | 0); i++) this.spawnDrop('wool', e.b.x, e.b.y + 0.6, e.b.z); this.chips.emit(e.b.x, e.b.y + 0.4, e.b.z, [0.85, 0.8, 0.7], 12, { s: 0.08 }); } } else if (k === 'hen') { audio.hen(e.b); e.b.vy = 4; e.scare = 1.4; this.chips.emit(e.b.x, e.b.y + 0.3, e.b.z, [0.9, 0.85, 0.75], 5, { s: 0.05, g: 3 }); } else if (k === 'cat') audio.meow(e.b); else { audio.sheep(e.b); e.follow = 8; }
     this.fx.hearts(e.b.x, e.b.y + 0.8, e.b.z, 3);
   }
@@ -184,7 +203,7 @@ export class Game {
   update(dt: number) {
     this.now += dt; U.uTime.value = this.now; for (let i = this.queue.length - 1; i >= 0; i--) if (this.queue[i].t <= this.now) { const q = this.queue.splice(i, 1)[0]; q.f(); }
     if (!this.freeze && (this.mode === 'play' ? !this.paused : false)) this.time = (this.time + dt / this.dayLen) % 1; applySky(this.mode === 'title' ? 0.712 : this.time); audio.night = skyState.night;
-    if (!this.warping) this.player(dt); this.life.update(dt); this.travel.parked?.m.update(dt, 0, 0); this.props.update(dt); this.magic.update(dt); this.fx.s.update(dt, this.now); this.realm.update(dt); this.loot(dt); this.sim.update(dt); this.camera(dt); this.pick(); this.work(dt); this.ambience(dt); this.chips.update(dt); this.birds.update(this.now, skyState.night, this.focus.x - 7, this.focus.z - 7);
+    if (!this.warping) this.player(dt); this.life.update(dt); this.travel.parked?.m.update(dt, 0, 0); this.props.update(dt); this.magic.update(dt); this.fx.s.update(dt, this.now); this.realm.update(dt); this.story.update(dt); this.loot(dt); this.sim.update(dt); this.camera(dt); this.pick(); this.prompts.update(dt); this.work(dt); this.ambience(dt); this.chips.update(dt); this.birds.update(this.now, skyState.night, this.focus.x - 7, this.focus.z - 7);
     this.stream.fast = this.travel.flying; const lead = this.travel.ride ? 0.9 : 0, sx = this.mode === 'title' ? this.focus.x : this.pb.x + this.pb.vx * lead, sz = this.mode === 'title' ? this.focus.z : this.pb.z + this.pb.vz * lead; this.stream.update(sx, sz, dt, 3); U.uWin.value.set(sx, sz, this.stream.near, this.stream.far); moveBackdrop(this.backdrop, this.focus.x, this.focus.z);
     this.saveT += dt; if (this.saveT > 12 && this.mode === 'play') { this.saveT = 0; this.save(); }
   }
@@ -232,7 +251,8 @@ export class Game {
     if (act && this.mouse.l) {
       if (this.hoverBeast) { if (this.placeCd <= 0) { this.placeCd = 0.34; this.hoverBeast.kind === 'gloam' ? this.hit(this.hoverBeast) : (this.interact(this.hoverBeast), (this.mouse.l = false)); } }
       else if (h?.reach && this.realm.usable(h.id)) { if (this.placeCd <= 0) { this.placeCd = 0.4; this.pip.strike(); this.pyaw = Math.atan2(h.x + 0.5 - this.pb.x, h.z + 0.5 - this.pb.z); if (h.id !== B.SIGN || !this.inv.tools.size) { this.mouse.l = false; } this.realm.use(h.x, h.y, h.z, h.id); this.mouse.l = false; } }
-      else if (h?.reach) {
+      else if (this.hoverSpot) { if (this.placeCd <= 0 && Math.hypot(this.hoverSpot.x - this.pb.x, this.hoverSpot.z - this.pb.z) < 4.2) { this.placeCd = 0.4; this.mouse.l = false; this.hoverSpot.use(); } }
+      else if (h?.reach && h.id) {
         const d = BLOCKS[h.id], i = pk(h.x, h.y, h.z), t = this.inv.best(d.tool); this.pyaw = turn(this.pyaw, Math.atan2(h.x + 0.5 - this.pb.x, h.z + 0.5 - this.pb.z), damp(16, dt)); if (this.mine.k !== i) { this.mine.k = i; this.mine.p = 0; this.mine.tick = 0; } mining = true;
         const locked = t.tier < d.tier || d.hard > 1e6, rate = d.tool ? (t.key ? t.speed : d.tool === 'pick' ? 0.62 : 0.95) : 1.6; if (!locked) this.mine.p += (dt * rate) / d.hard; this.mine.tick -= dt;
         if (this.mine.tick <= 0) { this.mine.tick = 0.21; this.pip.strike(); audio.dig(d.mat, this.mine.p, { x: h.x + 0.5, y: h.y + 0.5, z: h.z + 0.5 }); this.chips.emit(h.x + 0.5 + h.nx * 0.55, h.y + 0.5 + h.ny * 0.55, h.z + 0.5 + h.nz * 0.55, this.albedo(h.id), locked ? 1 : 3, { spread: 0.22, s: 0.055, sp: 1.2, up: 1.8 }); if (locked && Math.random() < 0.4) { audio.deny(); this.ui.toast(d.hard > 1e6 ? 'The root of the rock will not budge' : d.tier === 1 ? 'Too tough. You need a stone pick' : 'Too tough. You need a copper pick'); } }
@@ -252,11 +272,12 @@ export class Game {
   /** height above whatever is below, when flying */
   private alt = 0;
   private camera(dt: number) {
-    const p = this.pb, c = this.cam; let pitch: number, view: number, yaw: number;
+    const p = this.pb, c = this.cam, sh0 = this.shot; let pitch: number, view: number, yaw: number;
     if (this.mode === 'title') { const home = placeAt(this.pb.x, this.pb.z), at = !home || home.kind === 'home' ? (home ? [38, 25.5, 39] : [p.x, p.y + 2, p.z]) : [home.x - 4, home.lvl + 5, home.z - 4]; this.titleT += dt; yaw = Math.PI / 4 + Math.sin(this.titleT * 0.045) * 0.42; view = 62; pitch = 0.55; this.yaw = this.yawT = yaw; this.view = view; { const a = c.aspect > 1 ? 10 : 0; this.focus.set(at[0] - Math.sin(yaw) * a, at[1], at[2] + Math.cos(yaw) * a); } }
+    else if (sh0) { this.yaw += (this.yawT - this.yaw) * damp(9, dt); yaw = this.yaw; pitch = this.pitch; const k = damp(sh0.k ?? 3.2, dt); this.view += (sh0.view - this.view) * k; view = this.view; this.wasRide = this.now + 1.2; const lift = sh0.view * 0.07; this.focus.x += (sh0.x - this.focus.x) * k; this.focus.y += (sh0.y - lift - this.focus.y) * k; this.focus.z += (sh0.z - this.focus.z) * k; }
     else { this.yaw += (this.yawT - this.yaw) * damp(9, dt); const rv = this.photo ? 0 : this.travel.view, vt = rv ? (rv * this.viewT) / 25 : this.viewT; this.view += (Math.min(this.travel.flying || this.travel.ride?.kind === 'balloon' ? 74 : 60, vt) - this.view) * damp(rv || this.wasRide > this.now ? 1.6 : 8, dt); if (rv) this.wasRide = this.now + 2; yaw = this.yaw; view = this.view; pitch = this.pitch; const k = damp(6.5, dt); const ld = this.travel.flying ? 0.55 : this.travel.ride ? 0.3 : 0.16; this.focus.x += (p.x + p.vx * ld - this.focus.x) * k; this.focus.z += (p.z + p.vz * ld - this.focus.z) * k; this.focus.y += (p.vis + 0.9 - this.focus.y) * damp(4.5, dt); }
     { const T = this.travel, up = T.flying || T.ride?.kind === 'balloon' ? clamp(p.vis - Math.max(19, this.w.top(Math.floor(p.x), Math.floor(p.z)) + 1), 0, 50) : 0; this.alt += (up - this.alt) * damp(2, dt); }
-    this.shake = Math.max(0, this.shake - dt); const sh = this.shake * 0.22, dist = view / 2 / Math.tan((c.fov * Math.PI) / 360); const f = this.focus, ox = Math.sin(this.now * 61) * sh, oy = Math.cos(this.now * 53) * sh; const off = view * 0.02;
+    this.shake = Math.max(0, this.shake - dt); const sh = this.shake * 0.22 * this.shaky, dist = view / 2 / Math.tan((c.fov * Math.PI) / 360); const f = this.focus, ox = Math.sin(this.now * 61) * sh, oy = Math.cos(this.now * 53) * sh; const off = view * 0.02;
     c.position.set(f.x + Math.cos(yaw) * Math.cos(pitch) * dist + ox, f.y + off + Math.sin(pitch) * dist + oy, f.z + Math.sin(yaw) * Math.cos(pitch) * dist); c.lookAt(f.x + ox, f.y + off + oy, f.z); c.updateMatrixWorld(true); audio.listener = f; audio.right = [Math.sin(yaw), -Math.cos(yaw)];
     // look-through when something stands between lens and player
     const hx = p.x, hy = p.vis + 0.75, hz = p.z, d = new THREE.Vector3(c.position.x - hx, c.position.y - hy, c.position.z - hz).normalize(); let hidden = 0; if (this.mode === 'play' && !this.travel.flying) for (const o of [0, 0.5]) this.w.ray(hx, hy + o, hz, d.x, d.y, d.z, 46, (x, y, z, t) => { if (y >= H) return true; const b = this.w.get(x, y, z); if (t > 0.5 && (OPAQUE[b] || b === B.TILE || isLeaf(b) || b === B.AWNING || b === B.CORE)) { hidden++; return true; } return false; }); this.cut += ((hidden ? 1 : 0) - this.cut) * damp(hidden ? 9 : 4, dt); U.uCutPos.value.set(hx, p.vis + 0.55, hz); U.uCutDir.value.copy(d); U.uCut.value = this.cut < 0.02 ? 0 : this.cut * (1 + this.cave * 0.85);

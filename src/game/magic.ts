@@ -37,7 +37,7 @@ export class Magic {
   /** how brightly magic lights a spot, so gloams can mind it */
   glow(x: number, y: number, z: number) { let v = 0; if (this.moth > 0) v = Math.max(0, 1 - Math.hypot(x - this.g.pb.x, y - this.g.pb.y, z - this.g.pb.z) / 7) * 1.1; return v; }
   /** lay a thread on the needle; it holds two */
-  pick(i: number) { if (!this.lv[i]) { this.g.ui.toast(this.known ? `You have not learned ${THREADS[i].name} yet` : 'Your needle has no thread yet'); audio.deny(); return; } if (this.needle.length >= 2) this.needle = []; this.needle.push(i); audio.thread(i); this.aimT = 4; this.g.ui.needle(); this.g.fx.laid(this.g.pb, THREADS[i].c, this.needle.length === 2); }
+  pick(i: number) { if (this.g.story.plucked(i)) return; if (!this.lv[i]) { this.g.ui.toast(this.known ? `You have not learned ${THREADS[i].name} yet` : 'Your needle has no thread yet'); audio.deny(); return; } if (this.needle.length >= 2) this.needle = []; this.needle.push(i); audio.thread(i); this.aimT = 4; this.g.ui.needle(); this.g.fx.laid(this.g.pb, THREADS[i].c, this.needle.length === 2); }
   load(s: Stitch) { this.needle = [s.a, s.b]; this.aimT = 5; audio.thread(s.a); this.g.ui.needle(); }
   /** the stitch the needle holds, if it can be cast */
   get ready(): Stitch | null { if (this.needle.length < 2) return null; const s = stitchOf(this.needle[0], this.needle[1]); return this.has(s) ? s : null; }

@@ -99,6 +99,10 @@ export class TinyAudio {
   }
   whistle() { if (!this.ctx) return; const d = this.bus(0.4, 0); this.tone(d, 'sine', 1500, 2300, 0.14, 0.3, 0, 0.02); this.tone(d, 'sine', 2300, 1700, 0.09, 0.3, 0.15, 0.01); this.tone(d, 'sine', 1700, 2700, 0.2, 0.32, 0.25, 0.02); }
   fizzle() { if (!this.ctx || !this.gate('fizzle', 260)) return; const d = this.bus(0.4, 0); this.tone(d, 'triangle', 740, 300, 0.16, 0.25); this.puff(d, 'highpass', 5200, 2800, 0.16, 0.18); }
+  /** three, and one, from a long way down */
+  knock() { if (!this.ctx) return; const d = this.bus(0.9, 0); for (const t of [0, 0.34, 0.68, 1.3]) { this.tone(d, 'sine', 92, 58, 0.24, 0.7, t); this.tone(d, 'triangle', 184, 110, 0.09, 0.22, t); this.puff(d, 'lowpass', 420, 160, 0.09, 0.5, t); } }
+  /** the sound of remembering: a held chord that opens, and closes again */
+  echo(on: boolean) { if (!this.ctx) return; const d = this.bus(0.34, 0), N = on ? [50, 57, 62, 66, 69, 74] : [74, 69, 62, 57]; N.forEach((n, i) => { this.tone(d, 'sine', mtof(n), mtof(n) * 1.002, on ? 5.5 : 2.2, 0.16, i * 0.12, on ? 0.7 : 0.05); this.chime(d, mtof(n + 12), 0.05, i * 0.14, 1.8); }); this.puff(d, 'bandpass', on ? 300 : 2400, on ? 2600 : 300, 1.4, 0.16, 0, 0.7); }
   gateway() { if (!this.ctx) return; const d = this.bus(0.6, 0); for (let i = 0; i < 12; i++) this.chime(d, mtof(66 + [0, 4, 6, 7, 11, 12, 16, 18, 19, 23, 24, 28][i]), 0.1, i * 0.055, 1.6); this.puff(d, 'bandpass', 400, 4200, 0.8, 0.35, 0, 0.6); }
   /** a new place on the map */
   arrive() { if (!this.ctx) return; const d = this.bus(0.5, 0); [[62, 69], [66, 74], [69, 78], [74, 81, 86]].forEach((c, i) => c.forEach((n) => this.chime(d, mtof(n), 0.14, i * 0.17, 1.6))); }
