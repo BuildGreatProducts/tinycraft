@@ -67,6 +67,7 @@ export class Figure {
     }
   }
   setTool(m: THREE.Object3D | null) { this.hand.clear(); if (m) { m.traverse((o) => o.layers.set(LAYER.DYN)); this.hand.add(m); } }
+  /** arms up while a spell gathers */ raise = 0; cast(t = 0.3) { this.raise = Math.max(this.raise, t); }
   strike() { if (this.swing <= 0.35) this.swing = 1; }
   update(dt: number, speed: number, grounded: boolean, vy = 0, swim = false) {
     const t = Math.min(1, speed / 3.2); this.amp += (t - this.amp) * damp(12, dt); this.phase += dt * (5 + speed * 3.1); const s = Math.sin(this.phase), a = this.amp;
@@ -75,6 +76,7 @@ export class Figure {
     this.legL.position.y = 0.3 + Math.max(0, Math.cos(this.phase)) * 0.05 * a; this.legR.position.y = 0.3 + Math.max(0, -Math.cos(this.phase)) * 0.05 * a;
     this.swing = Math.max(0, this.swing - dt * 4.6); const w = this.swing > 0 ? Math.sin((1 - this.swing) * Math.PI) : 0, up = this.swing > 0.72 ? (this.swing - 0.72) / 0.28 : 0;
     this.armL.rotation.set(air ? -1.9 : -s * 0.8 * a, 0, -0.16 - (air ? 0.4 : 0)); this.armR.rotation.set((air ? -1.7 : s * 0.8 * a) * (1 - w) - w * 1.35 - up * 1.4, -w * 0.5, 0.16 + (air ? 0.4 : 0) * (1 - w));
+    if (this.raise > 0) { this.raise -= dt; const k = Math.min(1, this.raise * 9); this.armR.rotation.x += (-2.9 - this.armR.rotation.x) * k; this.armR.rotation.z *= 1 - k * 0.6; this.armL.rotation.x += (-1.5 - this.armL.rotation.x) * k; }
     if (this.astride) { for (const [l, sd] of [[this.legL, -1], [this.legR, 1]] as [THREE.Group, number][]) { l.rotation.set(-0.75, 0, sd * 0.62); l.position.y = 0.3; } if (!w) { this.armL.rotation.set(-0.95, 0, 0.22); this.armR.rotation.set(-0.95, 0, -0.22); } }
     const bob = Math.abs(Math.cos(this.phase)) * 0.045 * a, breathe = Math.sin(performance.now() * 0.0022 + this.look.skin) * 0.006; this.squash += (0 - this.squash) * damp(11, dt); const q = this.squash + (air ? -Math.min(0.12, Math.abs(vy) * 0.014) : 0);
     this.body.position.y = 0.27 + bob; this.body.scale.set(1 + q * 0.7, 1 - q + breathe, 1 + q * 0.7); this.body.rotation.set(0.12 * a + w * 0.16, s * 0.08 * a - w * 0.25, s * 0.035 * a);

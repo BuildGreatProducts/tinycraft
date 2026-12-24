@@ -6,7 +6,9 @@ const COMMON = /* glsl */ `
 precision highp sampler3D;
 uniform float uTime, uNight, uShadowTexel, uShadowSpan, uFocusDist, uCut, uSoft, uClear;
 uniform vec3 uSunDir, uSunCol, uSky, uGnd, uFog, uFogLow, uCutPos, uCutDir;
-uniform vec4 uCarry;
+uniform vec4 uCarry; uniform vec4 uPulse[4]; uniform vec3 uPulseC[4];
+/* spells light what is round them */
+vec3 pulses(vec3 p, vec3 n){ vec3 o=vec3(0.0); for(int i=0;i<4;i++){ float R=uPulse[i].w; if(R>0.0){ vec3 d=uPulse[i].xyz-p; float q=length(d); if(q<R){ float k=1.0-q/R; o+=uPulseC[i]*(0.30+0.70*clamp(dot(n,d/max(q,0.05)),0.0,1.0))*k*k; } } } return o; }
 uniform sampler3D uVolA, uVolB;
 uniform sampler2D uShadow, uShadowDyn, uDetail, uCover;
 uniform vec4 uWin;
@@ -117,6 +119,7 @@ void main(){
   lamp *= mix(1.0, 0.42, (1.0-uNight)*smoothstep(0.25,0.7,ao)); // lamps fade against daylight
   float cd = length(uCarry.xyz-vW); vec3 cl=(uCarry.xyz-vW)/max(cd,0.01);
   lamp += vec3(1.0,0.62,0.3)*uCarry.w*(0.35+0.65*clamp(dot(N,cl),0.0,1.0))*max(0.0,1.0-cd/6.5)/(0.6+cd*cd*0.22);
+  lamp += pulses(vW,N);
   vec3 col = alb*(sun*dif + amb + lamp);
   if(k==11||k==3){ float bk=pow(clamp(dot(-V,uSunDir)*0.5+0.5,0.0,1.0),2.0); col += alb*vec3(1.05,1.0,0.45)*sun*(0.20+0.55*bk)*(k==3?0.55:0.45); }
   // speculars
@@ -177,7 +180,7 @@ void main(){
   float bs = k==3 ? 0.9 : k==11 ? 0.22 : k==0 ? 0.5 : 0.18; N=normalize(Ng+vec3(det.r-0.5,(d3.g-0.5)*0.4,det.g-0.5)*bs+vec3(d3.r-0.5,0.0,d3.b-0.5)*bs*0.8);
   if(k==3){ alb*=0.35+1.25*smoothstep(0.3,0.75,det.r*0.6+d3.r*0.5); alb*=mix(0.45,1.05,smoothstep(-0.3,0.8,Ng.y)); } else if(k==5){ float r=fract((an.y>0.5? vW.y*1.0+0.1 : vW.y)*3.0+det2.r*0.4); alb*=0.72+0.5*det.r+0.18*r; } else { alb*=mix(1.0,0.6+det.r*0.8,0.8); alb*=mix(1.0,0.7+det2.g*0.6,0.75); }
   if(k==0&&an.y<0.62){ float cr=smoothstep(0.55,0.95,d3.b); alb*=1.0-0.45*cr; }
-  float NoL=dot(N,uSunDir), sh=shadow(vW,Ng), wrap=(k==3||k==11)?0.3:0.05, dif=clamp((NoL+wrap)/(1.0+wrap),0.0,1.0); vec3 sun=uSunCol*sh, amb=mix(uGnd,uSky,N.y*0.5+0.5)*(ao*ao*0.8+ao*0.2)*0.86+alb*(1.0-ao)*0.4*uSunCol*0.3;
+  float NoL=dot(N,uSunDir), sh=shadow(vW,Ng), wrap=(k==3||k==11)?0.3:0.05, dif=clamp((NoL+wrap)/(1.0+wrap),0.0,1.0); vec3 sun=uSunCol*sh, amb=mix(uGnd,uSky,N.y*0.5+0.5)*(ao*ao*0.8+ao*0.2)*0.86+alb*(1.0-ao)*0.4*uSunCol*0.3+pulses(vW,N);
   vec3 col=alb*(sun*dif*mix(0.6,1.0,ao)+amb+vec3(1.0,0.56,0.2)*0.05*uNight); float fr=pow(1.0-clamp(dot(N,V),0.0,1.0),4.0); vec3 Hh=normalize(uSunDir+V);
   if(k==7){ vec2 w=abs(fract(vec2(uv.x,uv.y))-0.5); float pane=step(w.x,0.32)*step(w.y,0.38); float fl=0.88+0.12*sin(uTime*1.3+floor(vW.x)*3.1+floor(vW.z)*5.3); vec3 wall=vec3(0.20,0.15,0.10)*(sun*dif+amb); vec3 day=vec3(0.05,0.075,0.085)+uSky*0.2; col=mix(wall,mix(day,vec3(0.75,0.36,0.10)*5.0*fl,uNight),pane); }
   if(k==8){ col=vec3(1.0,0.42,0.10)*(0.7+4.5*uNight); } if(k==9){ col=alb*(1.0+2.6*uNight)+alb*(sun*dif+amb)*0.5; } if(k==6) col+=alb*sun*pow(clamp(dot(N,Hh),0.0,1.0),24.0)*2.5;
@@ -224,7 +227,7 @@ export const waterMaterial = () => new THREE.ShaderMaterial({
       base=mix(vec3(0.03,0.115,0.125), vec3(0.12,0.24,0.20), smoothstep(0.0,0.9,edge)); al=0.80+0.18*foam;
     }
     float sh=shadow(vW+vec3(0.0,0.05,0.0),vec3(0.0,1.0,0.0)); vec4 A=volA(vW+vec3(0.0,0.4,0.0)); vec4 Bl=volB(vW+vec3(0.0,0.45,0.0));
-    vec3 lamp=Bl.rgb*1.2+vec3(1.0,0.56,0.2)*Bl.a*uNight;
+    vec3 lamp=Bl.rgb*1.2+vec3(1.0,0.56,0.2)*Bl.a*uNight+pulses(vW,N)*0.8;
     vec3 R=reflect(-V,N); float fr=0.03+0.97*pow(1.0-clamp(dot(N,V),0.0,1.0),5.0);
     vec3 amb=mix(uGnd,uSky,0.8)*A.a;
     vec3 col=base*(uSunCol*sh*(0.35+0.65*clamp(dot(N,uSunDir),0.0,1.0))+amb+lamp);

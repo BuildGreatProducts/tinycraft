@@ -1,3 +1,4 @@
+import { HUE } from '../fx/spells';
 import type { Game } from './game';
 import type { Beast } from './life';
 import type { Thing } from './props';
@@ -32,7 +33,7 @@ export class Travel {
   }
   private saddled(b: Beast) { return b.v >= 100; }
   befriend(b: Beast, quiet = false) {
-    const G = this.g, k = b.kind; if (k !== 'horse' && k !== 'dragon') return; for (const o of G.life.beasts) if (o.kind === k && o.tame && o !== b) o.tame = false; b.tame = true; this.own[k] = b.v % 100; b.m.saddle(true); this.last = k; for (let i = 0; i < 10; i++) G.puffs.spark(b.b.x, b.b.y + 1.2, b.b.z, [2.2, 0.7, 0.6], 1.6, 1, 0.07);
+    const G = this.g, k = b.kind; if (k !== 'horse' && k !== 'dragon') return; for (const o of G.life.beasts) if (o.kind === k && o.tame && o !== b) o.tame = false; b.tame = true; this.own[k] = b.v % 100; b.m.saddle(true); this.last = k; G.fx.hearts(b.b.x, b.b.y + 1.4, b.b.z, 9); G.fx.crosses(b.b.x, b.b.y + 1, b.b.z, HUE.gold, 14, 2.4);
     if (!quiet) { audio.quest(); G.ui.toast(k === 'dragon' ? `${BREEDS[b.v % 5].name} has decided to like you. ${G.touchy ? 'Tap Whistle' : 'Press Y'} to call` : `This one is yours now. ${G.touchy ? 'Tap Whistle' : 'Press T'} to call`); } if (k === 'dragon') G.errands.bump('dragon');
   }
   private sit(r: Ride) { const G = this.g, p = G.pb; this.ride = r; this.flying = false; this.speed = 0; this.vy = 0; G.hold = null; p.r = r.kind === 'dragon' ? 0.75 : r.kind === 'mossback' ? 0.8 : r.kind === 'horse' ? 0.33 : 0.8; p.h = r.kind === 'dragon' ? 2.2 : r.kind === 'horse' ? 1.7 : 1.4; if (r.beast) { Object.assign(p, { x: r.beast.b.x, y: r.beast.b.y, z: r.beast.b.z, vx: 0, vy: 0, vz: 0 }); G.pyaw = r.beast.yaw; r.beast.wait = 1; if (r.kind === 'dragon') r.m.sleep = 0; } G.pip.astride = r.kind === 'balloon' ? 0 : 1; G.ui.ride(r.kind); }
