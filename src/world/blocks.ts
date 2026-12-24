@@ -5,6 +5,8 @@ export const B = {
   LANTERN: 18, CAMPFIRE: 19, FENCE: 20, CRATE: 21, BARREL: 22, AWNING: 23, EMBER: 24, COPPER: 25, MOONGLASS: 26,
   CRAG: 27, FLOWER: 28, MUSHROOM: 29, FERN: 30, WHEAT: 31, WATER: 32, FLAG: 33, BEACON: 34, DEEPROCK: 35,
   BENCH: 36, HAY: 37, SLATE: 38, PINE: 39, BUSH: 40, SPROUT: 41, BOULDER: 42, POT: 43,
+  SNOW: 44, ICE: 45, BLOSSOM: 46, SILVERLEAF: 47, GLOWCAP: 48, STALK: 49, SEAM: 50, CHEST: 51, RUNE: 52, VEIL: 53, SPOOL: 54, SPIRE: 55, CORE: 56, DOME: 57,
+  REED: 58, LILY: 59, SPIKE: 60, VINE: 61, FROST: 62, SIGN: 63, STATUE: 64, BERTH: 65,
 } as const;
 export type BlockId = number;
 
@@ -75,11 +77,37 @@ def(B.BENCH, 'bench', 'Workbench', { mat: 'wood', tool: 'axe', hard: 0.8, opaque
 def(B.HAY, 'hay', 'Straw bale', { mat: 'leaf', hard: 0.4, opaque: false, albedo: [0.68, 0.5, 0.2] });
 def(B.SLATE, 'slate', 'Slate', { tool: 'pick', hard: 1.6, albedo: [0.2, 0.2, 0.23], drop: 'slate' });
 def(B.POT, 'pot', 'Flower pot', { mat: 'tile', hard: 0.1, opaque: false, solid: false, albedo: [0.55, 0.25, 0.14] });
+def(B.SNOW, 'snow', 'Snow', { mat: 'sand', tool: 'spade', hard: 0.35, albedo: [0.74, 0.79, 0.86] });
+def(B.ICE, 'ice', 'Old ice', { mat: 'glass', tool: 'pick', hard: 0.7, albedo: [0.42, 0.62, 0.72] });
+def(B.BLOSSOM, 'blossom', 'Blossom', { mat: 'leaf', hard: 0.18, opaque: false, albedo: [0.72, 0.38, 0.42] });
+def(B.SILVERLEAF, 'silverleaf', 'Silverleaf', { mat: 'leaf', hard: 0.18, opaque: false, albedo: [0.36, 0.36, 0.6] });
+def(B.GLOWCAP, 'glowcap', 'Glowcap', { mat: 'leaf', hard: 0.4, albedo: [0.5, 0.2, 0.24], light: [0.75, 0.5, 0.42, 4], hint: 'Soft, springy and faintly lit from inside' });
+def(B.STALK, 'stalk', 'Glowcap stalk', { opaque: false, mat: 'wood', tool: 'axe', hard: 0.6, albedo: [0.68, 0.6, 0.46] });
+def(B.SEAM, 'seam', 'Seam', { mat: 'crystal', hard: 1e9, opaque: false, solid: false, albedo: [0.4, 0.8, 0.8], drop: undefined, light: [0.35, 0.85, 0.8, 5], hint: 'The stitching that holds the land together' });
+def(B.CHEST, 'chest', 'Keepsake box', { mat: 'wood', hard: 1e9, opaque: false, h: 0.7, albedo: [0.45, 0.25, 0.13], drop: undefined });
+def(B.RUNE, 'rune', 'Runestone', { tool: 'pick', tier: 1, hard: 1.8, albedo: [0.3, 0.29, 0.32], light: [0.4, 0.8, 1, 7], drop: 'rune', hint: 'Still humming' });
+def(B.VEIL, 'veil', "Needle's eye", { mat: 'crystal', hard: 1e9, opaque: false, solid: false, albedo: [0.4, 0.5, 0.9], drop: undefined, light: [0.6, 0.5, 1.2, 8] });
+def(B.SPOOL, 'spool', 'Great spool', { mat: 'wood', hard: 1e9, opaque: false, albedo: [0.5, 0.36, 0.22], drop: undefined, light: [1, 0.8, 0.5, 8] });
+def(B.SPIRE, 'spire', 'Witch-hat roof', { mat: 'tile', hard: 1e9, opaque: false, solid: false, albedo: [0.3, 0.2, 0.4], drop: undefined });
+def(B.CORE, 'core', 'Roof', { mat: 'tile', hard: 1e9, opaque: false, albedo: [0.3, 0.2, 0.4], drop: undefined });
+def(B.DOME, 'dome', 'Dome', { mat: 'tile', hard: 1e9, opaque: false, solid: false, albedo: [0.5, 0.4, 0.2], drop: undefined });
+def(B.REED, 'reed', 'Reeds', { mat: 'leaf', hard: 0.05, opaque: false, solid: false, albedo: [0.4, 0.38, 0.16] });
+def(B.LILY, 'lily', 'Lily pads', { mat: 'leaf', hard: 0.05, opaque: false, solid: false, albedo: [0.2, 0.32, 0.14] });
+def(B.SPIKE, 'spike', 'Spikeplum', { mat: 'leaf', hard: 0.4, opaque: false, albedo: [0.25, 0.34, 0.18], drop: 'berry', dropN: 2 });
+def(B.VINE, 'vine', 'Woven bridge', { mat: 'leaf', hard: 0.2, opaque: false, albedo: [0.3, 0.32, 0.12], drop: undefined, hint: 'Grown from Gale and Root' });
+def(B.FROST, 'frost', 'Frost', { mat: 'glass', hard: 0.15, opaque: false, albedo: [0.6, 0.78, 0.9], drop: undefined });
+def(B.SIGN, 'sign', 'Signpost', { mat: 'wood', tool: 'axe', hard: 0.5, opaque: false, solid: false, albedo: [0.42, 0.28, 0.16] });
+def(B.STATUE, 'statue', 'Old statue', { hard: 1e9, opaque: false, albedo: [0.45, 0.42, 0.38], drop: undefined });
+def(B.BERTH, 'berth', 'Mooring post', { mat: 'wood', hard: 1e9, opaque: false, solid: false, albedo: [0.4, 0.28, 0.17], drop: undefined });
 
 export const BLOCKS = defs;
 export const OPAQUE = new Uint8Array(256), SOLID = new Uint8Array(256);
 defs.forEach((d) => { OPAQUE[d.id] = d.opaque ? 1 : 0; SOLID[d.id] = d.solid ? 1 : 0; });
+export const LIGHTS = new Uint8Array(256); defs.forEach((d) => { LIGHTS[d.id] = d.light || d.id === B.BEACON ? 1 : 0; });
 export const byKey: Record<string, BlockDef> = Object.fromEntries(defs.map((d) => [d.key, d]));
 export const isBrick = (b: number) => b === B.BRICK || b === B.MOSSBRICK;
 export const isRocky = (b: number) => b === B.ROCK || b === B.EMBER || b === B.COPPER || b === B.SLATE || b === B.DEEPROCK;
-export const isLeaf = (b: number) => b === B.LEAF || b === B.LEAFGOLD || b === B.PINE;
+export const isLeaf = (b: number) => b === B.LEAF || b === B.LEAFGOLD || b === B.PINE || b === B.BLOSSOM || b === B.SILVERLEAF;
+/** shades of stone and plaster picked by a block's meta */
+export const STONE_TINT: [number, number, number][] = [[1, 1, 1], [1.2, 1.25, 1.3], [1.3, 1.02, 0.78], [0.6, 0.64, 0.76], [0.86, 0.82, 1.14], [0.95, 1.08, 0.98]];
+export const PLASTER_TINT: [number, number, number][] = [[1, 1, 1], [1.12, 1.2, 1.36], [1.1, 0.86, 0.8], [1.12, 0.92, 0.6], [0.8, 0.94, 1.16], [0.62, 0.56, 0.54]];

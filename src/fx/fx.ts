@@ -5,6 +5,21 @@ import { LAYER } from '../render/pipeline';
 import { U } from '../render/globals';
 import { World } from '../world/world';
 
+const RN = 5;
+/** A dashed ring of stitches that opens on the ground when a spell is cast. */
+export class Rings {
+  group = new THREE.Group(); private r: { m: THREE.Mesh; mat: THREE.MeshBasicMaterial; t: number; max: number; size: number; spin: number }[] = []; private head = 0;
+  constructor() {
+    const pos: number[] = [], ix: number[] = []; const bar = (cx: number, cz: number, ax: number, az: number, l: number, w: number) => { const i = pos.length / 3, px = -az * w, pz = ax * w; pos.push(cx - ax * l + px, 0, cz - az * l + pz, cx + ax * l + px, 0, cz + az * l + pz, cx + ax * l - px, 0, cz + az * l - pz, cx - ax * l - px, 0, cz - az * l - pz); ix.push(i, i + 1, i + 2, i, i + 2, i + 3); };
+    for (const [rad, n, l, w] of [[1, 26, 0.075, 0.016], [0.62, 16, 0.075, 0.013]]) for (let i = 0; i < n; i++) { const a = (i / n) * 6.2832, c = Math.cos(a), s = Math.sin(a); if (rad === 1 && i % 2) { const t = 0.7; bar(c * rad, s * rad, -s * t + c * t, c * t + s * t, l, w); bar(c * rad, s * rad, -s * t - c * t, c * t - s * t, l, w); } else bar(c * rad, s * rad, -s, c, l, w); }
+    for (let i = 0; i < 5; i++) { const a = (i / 5) * 6.2832, b = ((i + 2) / 5) * 6.2832, x = (Math.cos(a) + Math.cos(b)) * 0.31, z = (Math.sin(a) + Math.sin(b)) * 0.31, dx = Math.cos(b) - Math.cos(a), dz = Math.sin(b) - Math.sin(a), q = Math.hypot(dx, dz); bar(x, z, dx / q, dz / q, q * 0.3, 0.01); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(ix);
+    for (let i = 0; i < RN; i++) { const mat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false }), m = new THREE.Mesh(g, mat); m.layers.set(LAYER.FX); m.visible = false; m.renderOrder = 8; m.frustumCulled = false; this.group.add(m); this.r.push({ m, mat, t: 0, max: 1, size: 1, spin: 1 }); }
+  }
+  cast(x: number, y: number, z: number, c: RGB, size = 1.6, max = 1) { const r = this.r[(this.head = (this.head + 1) % RN)]; r.m.position.set(x, y + 0.06, z); r.t = r.max = max; r.size = size; r.spin = this.head & 1 ? 1 : -1; r.mat.color.setRGB(c[0], c[1], c[2]); r.m.visible = true; }
+  update(dt: number) { for (const r of this.r) { if (r.t <= 0) continue; r.t -= dt; const k = 1 - r.t / r.max, s = r.size * (1 - (1 - k) ** 4); r.m.scale.set(s, 1, s); r.m.rotation.y += dt * r.spin * 1.6; r.mat.opacity = Math.min(1, k * 8) * (1 - k) * 1.5; if (r.t <= 0) r.m.visible = false; } }
+}
+
 const N = 420;
 interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; rx: number; ry: number; rz: number; s: number; life: number; max: number; g: number }
 /** Little tumbling chips. */
@@ -18,7 +33,7 @@ export class Chips {
   update(dt: number) { const o = this.o; for (let i = 0; i < N; i++) { const b = this.bits[i]; if (b.life > 0) { b.life -= dt; b.vy -= b.g * dt; const ny = b.y + b.vy * dt; if (b.vy < 0 && this.w.opaque(Math.floor(b.x), Math.floor(ny - 0.02), Math.floor(b.z))) { b.vy *= -0.32; b.vx *= 0.6; b.vz *= 0.6; } else b.y = ny; b.x += b.vx * dt; b.z += b.vz * dt; b.rx += b.vx * dt * 5; b.ry += dt * 3; } const s = b.life > 0 ? b.s * Math.min(1, (b.life / b.max) * 2.6) : 0; o.position.set(b.x, b.y, b.z); o.rotation.set(b.rx, b.ry, 0); o.scale.setScalar(s); o.updateMatrix(); this.mesh.setMatrixAt(i, o.matrix); } this.mesh.instanceMatrix.needsUpdate = true; }
 }
 
-const M = 520;
+const M = 900;
 interface Puff { x: number; y: number; z: number; vx: number; vy: number; vz: number; s0: number; s1: number; life: number; max: number; r: number; g: number; b: number; a: number; add: number; wob: number }
 /** Camera-facing soft sprites: smoke, spray, sparks, fireflies, motes. */
 export class Puffs {
@@ -42,7 +57,7 @@ export class Puffs {
 export class Birds {
   group = new THREE.Group(); private b: { m: THREE.Group; l: THREE.Object3D; r: THREE.Object3D; a: number; rad: number; h: number; sp: number; f: number }[] = [];
   constructor(n = 7) { const mat = flat(); for (let i = 0; i < n; i++) { const m = new THREE.Group(); const g = new Geo(); g.pen(K.CLOTH, 0.05); g.ball(0, 0, 0, 0.055, 0.05, 0.16, [0.93, 0.9, 0.85], 7, 5); g.ball(0, 0.02, 0.15, 0.045, 0.04, 0.05, [0.95, 0.92, 0.88], 6, 4); g.box(0, 0, 0.21, 0.01, 0.01, 0.03, 0.004, [0.85, 0.55, 0.2]); const bm = new THREE.Mesh(g.build()!, mat); bm.layers.set(LAYER.DYN); m.add(bm); const wing = (s: number) => { const p = new THREE.Group(); const q = new Geo(); q.pen(K.CLOTH, 0.05); q.quad([0, 0, 0.07], [s * 0.3, 0.01, 0.03], [s * 0.34, 0, -0.05], [0, 0, -0.08], [0.88, 0.85, 0.8]); q.quad([0, -0.004, -0.08], [s * 0.34, -0.004, -0.05], [s * 0.3, 0.006, 0.03], [0, -0.004, 0.07], [0.7, 0.68, 0.66]); const wm = new THREE.Mesh(q.build()!, mat); wm.layers.set(LAYER.DYN); p.add(wm); m.add(p); return p; }; const l = wing(-1), r = wing(1); this.group.add(m); this.b.push({ m, l, r, a: i * 0.32 + Math.random() * 0.2, rad: 15 + Math.random() * 5, h: 47 + Math.random() * 3, sp: 0.2, f: Math.random() * 6 }); } }
-  update(t: number, night: number) { this.group.visible = night < 0.7; for (const b of this.b) { const a = b.a + t * b.sp, r = b.rad + Math.sin(t * 0.21 + b.f) * 3; b.m.position.set(33 + Math.cos(a) * r, b.h + Math.sin(t * 0.4 + b.f) * 1.4 - 3, 33 + Math.sin(a) * r); b.m.rotation.set(0, -a, -0.35); const glide = Math.sin(t * 0.6 + b.f) > 0.2, w = glide ? 0.18 : Math.sin(t * 11 + b.f) * 0.75; b.l.rotation.z = -w; b.r.rotation.z = w; } }
+  update(t: number, night: number, x = 33, z = 33) { this.group.visible = night < 0.7; for (const b of this.b) { const a = b.a + t * b.sp, r = b.rad + Math.sin(t * 0.21 + b.f) * 3; b.m.position.set(x + Math.cos(a) * r, b.h + Math.sin(t * 0.4 + b.f) * 1.4 - 3, z + Math.sin(a) * r); b.m.rotation.set(0, -a, -0.35); const glide = Math.sin(t * 0.6 + b.f) > 0.2, w = glide ? 0.18 : Math.sin(t * 11 + b.f) * 0.75; b.l.rotation.z = -w; b.r.rotation.z = w; } }
 }
 export function makeSails(mat: THREE.Material) {
   const g = new Geo(), wood: RGB = [0.42, 0.28, 0.18], cloth: RGB = [0.92, 0.85, 0.7]; g.pen(K.WOOD, 0.1); g.lathe(0, 0, 0, [[0.2, -0.1], [0.26, 0.05], [0.2, 0.2], [0.03, 0.27]], 8, wood);

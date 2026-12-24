@@ -14,12 +14,12 @@ const grp = (p: THREE.Object3D, x: number, y: number, z: number) => { const g = 
 export const flat = () => worldMaterial(false);
 
 const SKIN = [hex(0xc68a62), hex(0xab7148), hex(0x764a31), hex(0xcf9a74), hex(0x8f5e3e)];
-export interface Look { skin: number; coat: RGB; under: RGB; trim: RGB; hat: 'hood' | 'straw' | 'cap' | 'bun' | 'beard' | 'scarf'; hair: RGB; scale?: number }
+export interface Look { skin: number; coat: RGB; under: RGB; trim: RGB; hat: 'hood' | 'straw' | 'cap' | 'bun' | 'beard' | 'scarf' | 'fur' | 'turban' | 'witch' | 'flower' | 'helm'; hair: RGB; scale?: number }
 
 /** A hand-painted figurine, local +z is forward. Feet at y = 0. */
 export class Figure {
   root = new THREE.Group(); mat = flat(); body: THREE.Group; head: THREE.Group; armL: THREE.Group; armR: THREE.Group; legL: THREE.Group; legR: THREE.Group; hand: THREE.Group; tail: THREE.Group | null = null;
-  phase = 0; amp = 0; swing = 0; squash = 0; private blink = 2; private eyes: THREE.Mesh; yaw = 0; talk = 0;
+  /** seated on something: 0 on foot, 1 astride */ astride = 0; phase = 0; amp = 0; swing = 0; squash = 0; private blink = 2; private eyes: THREE.Mesh; yaw = 0; talk = 0;
   constructor(public look: Look) {
     const m = this.mat, r = this.root, L = look, sk = SKIN[L.skin % 5]; const S = L.scale ?? 1; r.scale.setScalar(S);
     this.legL = grp(r, -0.1, 0.3, 0); this.legR = grp(r, 0.1, 0.3, 0);
@@ -53,6 +53,11 @@ export class Figure {
         else if (L.hat === 'cap') { hair(); g.pen(K.CLOTH, 0.05); g.lathe(0, 0.27, -0.01, [[0.222, 0, 0.8], [0.232, 0.045], [0.2, 0.12], [0.1, 0.17], [0.01, 0.18]], 12, L.trim); g.box(0, 0.285, 0.21, 0.12, 0.014, 0.07, 0.01, mulc(L.trim, 0.85)); }
         else if (L.hat === 'bun') { hair(); g.ball(0, 0.42, -0.07, 0.092, 0.085, 0.092, L.hair, 8, 6, 0.8); }
         else if (L.hat === 'beard') { g.pen(K.CLOTH, 0.1); g.ball(0, 0.205, -0.045, 0.216, 0.17, 0.19, L.hair, 12, 7, 0.75); g.ball(0, 0.06, 0.09, 0.15, 0.125, 0.12, L.hair, 10, 7, 0.8); g.ball(0, 0.125, 0.19, 0.085, 0.025, 0.03, mulc(L.hair, 1.1), 8, 4, 0.9); }
+        else if (L.hat === 'fur') { hair(); g.pen(K.LEAF, 0.5); for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.283; g.ball(Math.cos(a) * 0.19, 0.27 + Math.sin(a) * 0.03, Math.sin(a) * 0.19 - 0.02, 0.07, 0.06, 0.07, L.trim, 6, 5, 0.8); } g.pen(K.CLOTH, 0.05); g.lathe(0, 0.29, -0.02, [[0.19, 0, 0.8], [0.18, 0.08], [0.1, 0.15], [0.01, 0.17]], 12, L.coat); }
+        else if (L.hat === 'turban') { hair(); g.pen(K.CLOTH, 0.05); for (let i = 0; i < 4; i++) g.lathe(0, 0.255 + i * 0.045, -0.01, [[0.19 - i * 0.03, -0.01, 0.75], [0.235 - i * 0.045, 0.03], [0.17 - i * 0.035, 0.065, 0.85]], 14, mulc(L.trim, 1 + (i & 1) * 0.12), 1, i, i === 3); g.pen(K.METAL, 0.8); g.ball(0, 0.32, 0.2, 0.026, 0.032, 0.016, hex(0xe8c45a), 7, 5); }
+        else if (L.hat === 'witch') { hair(); g.pen(K.CLOTH, 0.1); g.lathe(0, 0.28, -0.01, [[0.2, -0.005, 0.7], [0.4, -0.03, 0.85], [0.4, -0.012], [0.21, 0.03]], 16, L.coat, 1, 0, false); for (let i = 0; i < 6; i++) { const t = i / 5; g.lathe(0.03 * t * t * 3, 0.3 + t * 0.34, -0.01 - t * t * 0.16, [[0.205 * (1 - t * 0.92), 0], [0.205 * (1 - Math.min(1, t + 0.2) * 0.92), 0.08]], 12, mulc(L.coat, 0.95 + (i & 1) * 0.08)); } g.lathe(0, 0.29, -0.01, [[0.214, 0], [0.205, 0.045]], 14, L.trim, 1, 0, false); }
+        else if (L.hat === 'flower') { hair(); g.pen(K.LEAF, 0.4); for (let i = 0; i < 11; i++) { const a = (i / 11) * 6.283; g.ball(Math.cos(a) * 0.2, 0.31, Math.sin(a) * 0.195 - 0.02, 0.042, 0.038, 0.042, i % 3 ? L.trim : hex(0xf6d67a), 7, 5); } g.ball(0, 0.36, -0.15, 0.1, 0.1, 0.09, L.hair, 8, 6, 0.8); }
+        else if (L.hat === 'helm') { hair(); g.pen(K.METAL, 0.7); g.lathe(0, 0.22, -0.01, [[0.225, -0.02, 0.7], [0.232, 0.06], [0.2, 0.15], [0.1, 0.215], [0.02, 0.23]], 14, hex(0xb8bcc4)); g.lathe(0, 0.24, -0.01, [[0.24, 0], [0.24, 0.03]], 14, L.trim, 1, 0, false); g.pen(K.CLOTH, 0.05); for (let i = 0; i < 6; i++) g.ball(0, 0.47 - i * i * 0.008, 0.06 - i * 0.055, 0.03, 0.055, 0.04, L.coat, 6, 5); }
         else { hair(); g.pen(K.CLOTH, 0.05); g.lathe(0, 0.2, -0.015, [[0.225, -0.02, 0.8], [0.24, 0.08], [0.21, 0.17], [0.1, 0.225], [0.01, 0.23]], 12, L.trim); g.ball(0, 0.1, -0.2, 0.07, 0.08, 0.05, L.trim, 7, 5); }
       }
     }, h);
@@ -70,6 +75,7 @@ export class Figure {
     this.legL.position.y = 0.3 + Math.max(0, Math.cos(this.phase)) * 0.05 * a; this.legR.position.y = 0.3 + Math.max(0, -Math.cos(this.phase)) * 0.05 * a;
     this.swing = Math.max(0, this.swing - dt * 4.6); const w = this.swing > 0 ? Math.sin((1 - this.swing) * Math.PI) : 0, up = this.swing > 0.72 ? (this.swing - 0.72) / 0.28 : 0;
     this.armL.rotation.set(air ? -1.9 : -s * 0.8 * a, 0, -0.16 - (air ? 0.4 : 0)); this.armR.rotation.set((air ? -1.7 : s * 0.8 * a) * (1 - w) - w * 1.35 - up * 1.4, -w * 0.5, 0.16 + (air ? 0.4 : 0) * (1 - w));
+    if (this.astride) { for (const [l, sd] of [[this.legL, -1], [this.legR, 1]] as [THREE.Group, number][]) { l.rotation.set(-0.75, 0, sd * 0.62); l.position.y = 0.3; } if (!w) { this.armL.rotation.set(-0.95, 0, 0.22); this.armR.rotation.set(-0.95, 0, -0.22); } }
     const bob = Math.abs(Math.cos(this.phase)) * 0.045 * a, breathe = Math.sin(performance.now() * 0.0022 + this.look.skin) * 0.006; this.squash += (0 - this.squash) * damp(11, dt); const q = this.squash + (air ? -Math.min(0.12, Math.abs(vy) * 0.014) : 0);
     this.body.position.y = 0.27 + bob; this.body.scale.set(1 + q * 0.7, 1 - q + breathe, 1 + q * 0.7); this.body.rotation.set(0.12 * a + w * 0.16, s * 0.08 * a - w * 0.25, s * 0.035 * a);
     this.talk = Math.max(0, this.talk - dt); this.head.rotation.x = -0.1 * a - w * 0.1 + (this.talk > 0 ? Math.sin(performance.now() * 0.022) * 0.09 : 0); this.head.rotation.z = -s * 0.04 * a; this.head.position.y = 0.42 + bob * 0.4;
@@ -103,6 +109,8 @@ export function stuffMesh(key: string, mat: THREE.Material): THREE.Mesh {
     if (key === 'ember') lump(hex(0xff7a2c), K.FLAME, 0.4, 0.3); else if (key === 'copper') lump(hex(0xd07040), K.METAL, 0.8); else if (key === 'wool') { g.pen(K.LEAF, 0.5); for (const [x, y, z] of [[0, 0, 0], [0.2, -0.05, 0.1], [-0.2, -0.04, 0.08], [0, -0.06, -0.2], [0.05, 0.16, 0.02]]) g.ball(x, y, z, 0.24, 0.22, 0.24, hex(0xf1e8d6), 9, 6, 0.75); }
     else if (key === 'grain') { g.pen(K.BLADE, 0.05); for (let i = 0; i < 9; i++) { const a = (i / 9) * 6.28; g.box(Math.cos(a) * 0.09, -0.08, Math.sin(a) * 0.09, 0.016, 0.34, 0.016, 0.008, hex(0xc9a24c)); g.lathe(Math.cos(a) * 0.15, 0.2, Math.sin(a) * 0.15, [[0.02, 0], [0.055, 0.1], [0.05, 0.2], [0.005, 0.32]], 5, hex(0xe2bf66)); } g.pen(K.CLOTH, 0.05); g.lathe(0, -0.1, 0, [[0.13, 0], [0.14, 0.05], [0.13, 0.1]], 9, hex(0xa83a28), 1, 0, false); }
     else if (key === 'berry') { g.pen(K.SKIN, 0.7); for (const [x, y, z] of [[0, 0.04, 0.1], [0.2, -0.05, -0.02], [-0.18, -0.04, 0], [0.02, -0.08, -0.18], [0, 0.18, -0.03]]) g.ball(x, y, z, 0.15, 0.15, 0.15, hex(0xb8283c), 9, 7, 0.7); g.pen(K.LEAF, 0.05); g.box(0.05, 0.36, -0.02, 0.13, 0.015, 0.07, 0.012, hex(0x6c8238)); }
+    else if (key === 'trout') { g.pen(K.METAL, 0.5); g.ball(0, 0, 0, 0.36, 0.13, 0.09, hex(0xb98a5a), 14, 8, 0.8); g.ball(0.2, 0.01, 0, 0.16, 0.1, 0.085, hex(0xc99a66), 10, 7, 0.85); for (const s of [-1, 1]) g.quad([-0.3, 0, s * 0.012], [-0.52, 0.17, s * 0.012], [-0.44, 0, s * 0.012], [-0.52, -0.17, s * 0.012], hex(0x9a6c42)); g.pen(K.SKIN, 0.9); g.ball(0.27, 0.04, 0.075, 0.022, 0.024, 0.014, hex(0x15100e), 6, 5); }
+    else if (key === 'honey') { g.pen(K.SKIN, 0.9, 0.12); g.lathe(0, -0.3, 0, [[0.2, 0], [0.27, 0.06], [0.27, 0.34], [0.2, 0.42]], 12, hex(0xe09a2c)); g.pen(K.CLOTH, 0.05); g.lathe(0, 0.12, 0, [[0.29, -0.03, 0.8], [0.24, 0.03], [0.1, 0.07], [0.01, 0.075]], 12, hex(0xb84a3c)); g.pen(K.WOOD, 0.1); g.box(0, -0.1, 0.265, 0.13, 0.08, 0.02, 0.012, hex(0xefe2c4)); }
     else if (key === 'loaf') { g.pen(K.SOIL, 0.1); g.ball(0, -0.05, 0, 0.42, 0.24, 0.26, hex(0xb87a3c), 14, 8, 0.7); for (const x of [-0.18, 0, 0.18]) g.box(x, 0.165, 0, 0.022, 0.022, 0.13, 0.012, hex(0xe9cd94)); }
     else { g.pen(K.STONE, 0.1); g.box(0, 0, 0, 0.3, 0.3, 0.3, 0.08, hex(0x887766)); }
   });

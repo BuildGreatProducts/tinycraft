@@ -21,10 +21,10 @@ export class Pipeline {
   scene!: THREE.WebGLRenderTarget; half!: THREE.WebGLRenderTarget; dof!: THREE.WebGLRenderTarget; ao!: THREE.WebGLRenderTarget; aoB!: THREE.WebGLRenderTarget; comp!: THREE.WebGLRenderTarget; ldr!: THREE.WebGLRenderTarget; shaft!: THREE.WebGLRenderTarget;
   bloom: THREE.WebGLRenderTarget[] = [];
   shS!: THREE.WebGLRenderTarget; shD!: THREE.WebGLRenderTarget;
-  shCam = new THREE.OrthographicCamera(-30, 30, 30, -30, 1, 160);
+  shCam = new THREE.OrthographicCamera(-30, 30, 30, -30, 1, 260);
   shMat = shadowMaterial();
   private fsq = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); private fsScene = new THREE.Scene(); private fsCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  staticDirty = true; private lastSun = new THREE.Vector3(); private lastFocus = new THREE.Vector3(1e9, 0, 0);
+  staticDirty = true; /** new ground arrived: refresh shadows soon, but not every frame */ staticSoon = false; private lastStatic = -9; private lastSun = new THREE.Vector3(); private lastFocus = new THREE.Vector3(1e9, 0, 0);
   span = 62;
   // look controls
   aperture = 1; tilt = 1; focusY = 0.5; bloomK = 1; vignette = 1; exposure = 1; warmth = 0; fade = 0; sat = 1;
@@ -70,11 +70,11 @@ export class Pipeline {
     this.mUp = pass(/* glsl */ `uniform sampler2D tC; uniform vec2 uPx; uniform float uK; void main(){ vec3 c=texture2D(tC,vUv).rgb*4.0; for(int i=0;i<4;i++){ vec2 a=i==0?vec2(1.,0.):i==1?vec2(-1.,0.):i==2?vec2(0.,1.):vec2(0.,-1.); vec2 b=i==0?vec2(1.,1.):i==1?vec2(-1.,1.):i==2?vec2(1.,-1.):vec2(-1.,-1.); c+=texture2D(tC,vUv+a*uPx).rgb*2.0+texture2D(tC,vUv+b*uPx).rgb; } gl_FragColor=vec4(c/16.0*uK,1.0); }`, { tC: { value: null }, uPx: { value: new THREE.Vector2() }, uK: { value: 1 } });
     this.mUp.blending = THREE.AdditiveBlending; this.mUp.transparent = true;
     // dusty light shafts marched through the shadow map
-    this.mShaft = pass(/* glsl */ `${LIN} uniform sampler2D tD,uShadow; uniform mat4 uShadowM,uInv; uniform vec3 uCam,uSunCol,uSunDir; uniform float uTime,uNight;
+    this.mShaft = pass(/* glsl */ `${LIN} uniform sampler2D tD,uShadow; uniform mat4 uShadowM,uInv; uniform vec3 uCam,uSunCol,uSunDir,uFoc; uniform float uTime,uNight;
       float ign(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(0.06711056,0.00583715)))); }
-      void main(){ float dz=texture2D(tD,vUv).x; vec4 w=uInv*vec4(vUv*2.0-1.0,dz*2.0-1.0,1.0); vec3 P=w.xyz/w.w, D=P-uCam; float L=length(D); D/=L; float t0=max(0.0,(52.0-uCam.y)/min(D.y,-0.05)); float t1=min(L,(15.0-uCam.y)/min(D.y,-0.05)); float s=0.0; const int N=22; float st=(t1-t0)/float(N), j=ign(gl_FragCoord.xy);
-        for(int i=0;i<N;i++){ vec3 q=uCam+D*(t0+st*(float(i)+j)); vec4 h=uShadowM*vec4(q,1.0); vec3 p=h.xyz*0.5+0.5; float v=1.0; if(p.x>0.0&&p.y>0.0&&p.x<1.0&&p.y<1.0) v=step(p.z-0.0004,texture2D(uShadow,p.xy).x); s+=v*mix(0.35,1.0,smoothstep(50.0,22.0,q.y))*smoothstep(38.0,24.0,length(q.xz-40.0))*smoothstep(15.0,20.0,q.y); }
-        s*=max(st,0.0); float ph=pow(clamp(dot(D,uSunDir)*0.5+0.5,0.0,1.0),2.0)*0.8+0.35; gl_FragColor=vec4(uSunCol*vec3(1.0,0.93,0.8)*s*0.00011*ph,1.0); }`, { tD: { value: null }, uShadow: U.uShadow, uShadowM: U.uShadowM, uInv: { value: new THREE.Matrix4() }, uCam: { value: new THREE.Vector3() }, uSunCol: U.uSunCol, uSunDir: U.uSunDir, uTime: U.uTime, uNight: U.uNight, ...cam });
+      void main(){ float dz=texture2D(tD,vUv).x; vec4 w=uInv*vec4(vUv*2.0-1.0,dz*2.0-1.0,1.0); vec3 P=w.xyz/w.w, D=P-uCam; float L=length(D); D/=L; float t0=max(0.0,(uFoc.y+30.0-uCam.y)/min(D.y,-0.05)); float t1=min(L,(uFoc.y-8.0-uCam.y)/min(D.y,-0.05)); float s=0.0; const int N=22; float st=(t1-t0)/float(N), j=ign(gl_FragCoord.xy);
+        for(int i=0;i<N;i++){ vec3 q=uCam+D*(t0+st*(float(i)+j)); vec4 h=uShadowM*vec4(q,1.0); vec3 p=h.xyz*0.5+0.5; float v=1.0; if(p.x>0.0&&p.y>0.0&&p.x<1.0&&p.y<1.0) v=step(p.z-0.0004,texture2D(uShadow,p.xy).x); s+=v*mix(0.35,1.0,smoothstep(28.0,0.0,q.y-uFoc.y))*smoothstep(42.0,24.0,length(q.xz-uFoc.xz))*smoothstep(-7.0,-2.0,q.y-uFoc.y); }
+        s*=max(st,0.0); float ph=pow(clamp(dot(D,uSunDir)*0.5+0.5,0.0,1.0),2.0)*0.8+0.35; gl_FragColor=vec4(uSunCol*vec3(1.0,0.93,0.8)*s*0.00011*ph,1.0); }`, { tD: { value: null }, uShadow: U.uShadow, uShadowM: U.uShadowM, uInv: { value: new THREE.Matrix4() }, uCam: { value: new THREE.Vector3() }, uSunCol: U.uSunCol, uSunDir: U.uSunDir, uFoc: U.uFoc, uTime: U.uTime, uNight: U.uNight, ...cam });
     this.mFinal = pass(/* glsl */ `uniform sampler2D tC,tB; uniform vec2 uRes; uniform float uTime,uBloom,uVig,uExp,uWarm,uFade,uNight,uSat;
       vec3 film(vec3 x){ x=max(vec3(0.0),x-0.002); return (x*(5.9*x+0.62))/(x*(5.6*x+1.85)+0.12); }
       float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
@@ -116,9 +116,9 @@ export class Pipeline {
   private shadows(scene: THREE.Scene, focus: THREE.Vector3) {
     const r = this.r, c = this.shCam, sun = U.uSunDir.value;
     const moved = focus.distanceTo(this.lastFocus) > this.span * 0.09, turned = sun.distanceTo(this.lastSun) > 0.006;
-    if (this.staticDirty || moved || turned) {
+    const now = U.uTime.value; if (this.staticDirty || moved || turned || (this.staticSoon && now - this.lastStatic > 0.4)) { this.staticSoon = false; this.lastStatic = now;
       this.lastFocus.copy(focus); this.lastSun.copy(sun); const s = this.span / 2;
-      c.left = c.bottom = -s; c.right = c.top = s; c.near = 1; c.far = 150; c.position.copy(focus).addScaledVector(sun, 75); c.up.set(0, 1, 0); if (Math.abs(sun.y) > 0.99) c.up.set(0, 0, 1); c.lookAt(focus);
+      c.left = c.bottom = -s; c.right = c.top = s; c.near = 1; c.far = 260; c.position.copy(focus).addScaledVector(sun, 125); c.up.set(0, 1, 0); if (Math.abs(sun.y) > 0.99) c.up.set(0, 0, 1); c.lookAt(focus);
       c.updateMatrixWorld(true);
       // snap to texels so edges stay calm
       const t = this.span / this.q.shadow, e = new THREE.Vector3(1, 0, 0).applyQuaternion(c.quaternion), f = new THREE.Vector3(0, 1, 0).applyQuaternion(c.quaternion), a = focus.dot(e), b = focus.dot(f);
@@ -131,7 +131,7 @@ export class Pipeline {
   render(scene: THREE.Scene, cam: THREE.PerspectiveCamera, focus: THREE.Vector3, target: THREE.WebGLRenderTarget | null = null) {
     const r = this.r, q = this.q; r.autoClear = false;
     const bg = scene.background; scene.background = null;
-    this.shadows(scene, focus);
+    U.uFoc.value.copy(focus); this.shadows(scene, focus);
     const fd = focus.clone().applyMatrix4(cam.matrixWorldInverse).z * -1; U.uFocusDist.value = fd;
     r.setRenderTarget(this.scene); const f = U.uFog.value; r.setClearColor(f, 1); r.clear(true, true, false); cam.layers.enableAll(); r.render(scene, cam);
     const hw = this.half.width, hh = this.half.height, tn = Math.tan((cam.fov * Math.PI) / 360), D = this.scene.depthTexture;

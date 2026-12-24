@@ -26,7 +26,8 @@ export const U = {
   /** small light carried by the player: xyz + strength */
   uCarry: { value: new THREE.Vector4(0, -99, 0, 0) },
   uSoft: { value: 16 },
-  uRim: { value: null as THREE.Texture | null },
+  /** where there is rock below (256 blocks, repeating), which chunks have full detail (128, repeating), and the window both slide in: centre x,z, half size, far radius */
+  uLand: { value: null as THREE.Texture | null }, uCover: { value: null as THREE.Texture | null }, uWin: { value: new THREE.Vector4(0, 0, 60, 160) }, uFoc: { value: new THREE.Vector3() },
   /** block being worked on: xyz + progress; hovered block: xyz + strength */
   uMine: { value: new THREE.Vector4(0, -99, 0, 0) },
   uHover: { value: new THREE.Vector4(0, -99, 0, 0) },

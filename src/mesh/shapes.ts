@@ -1,8 +1,9 @@
-import { B, OPAQUE, SOLID, isBrick, isLeaf, isRocky } from '../world/blocks';
+import { B, OPAQUE, PLASTER_TINT, SOLID, STONE_TINT, isBrick, isLeaf, isRocky } from '../world/blocks';
 import { Rng, clamp, h01, hash3, noise2, vnoise3 } from '../core/rng';
-import { DIRS, Frame, Geo, K, RGB, at, frame, hex, mixc, mulc } from './geo';
+import { DIRS, Frame, Geo, K, Mat, RGB, at, frame, hex, mixc, mulc } from './geo';
 
-export interface Grid { get(x: number, y: number, z: number): number; getMeta(x: number, y: number, z: number): number }
+import { THREAD, berth, capFace, chest, dome, frost, iceFace, lily, reeds, rune, seam, sign, snowFace, snowTop, spike, spire, spool, stalk, statue, veil, vineBridge } from './wonders';
+import type { Grid } from '../world/world';
 
 /* ------------------------------------------------------------------ palette */
 export const P = {
@@ -18,6 +19,13 @@ export const P = {
   sand: [hex(0xbfa67c), hex(0xb0966c), hex(0xcbb48a)] as RGB[],
   tile: [hex(0xa03c2a), hex(0xae4a33), hex(0x8c3024), hex(0xb85c42), hex(0x963528), hex(0x742820)] as RGB[],
   tileTeal: [hex(0x4a666c), hex(0x587378), hex(0x3d545e), hex(0x6c8582), hex(0x455d64), hex(0x32454e)] as RGB[],
+  tileSlate: [hex(0x59606e), hex(0x4b5262), hex(0x6a7280), hex(0x424958), hex(0x606878), hex(0x343a48)] as RGB[],
+  tileViolet: [hex(0x5b4480), hex(0x6a5092), hex(0x4c3a70), hex(0x7a60a0), hex(0x54407a), hex(0x3a2c58)] as RGB[],
+  tileGold: [hex(0xd9a441), hex(0xc78f33), hex(0xe6b858), hex(0xb67e2c), hex(0xcf9a3c), hex(0x8a5e22)] as RGB[],
+  tileSnow: [hex(0xe6edf4), hex(0xd8e2ec), hex(0xf2f6fa), hex(0xcbd8e4), hex(0xe0e8f0), hex(0x8a98a8)] as RGB[],
+  tileBlue: [hex(0x2f62a0), hex(0x3a70b0), hex(0x285590), hex(0x4a82bc), hex(0x336aa6), hex(0x1e3f6c)] as RGB[],
+  blossom: [hex(0xe9a3b4), hex(0xd98a9f), hex(0xf4c3cc), hex(0xc67890), hex(0xfbe0e0)] as RGB[],
+  silver: [hex(0x8f93c4), hex(0x7a7eb4), hex(0xa8aed6), hex(0x646a9c), hex(0xc4d0e8)] as RGB[],
   tileThatch: [hex(0xb8944f), hex(0xa58243), hex(0xc7a562), hex(0x94733b), hex(0xb08c4a), hex(0x7a5f32)] as RGB[],
   wood: [hex(0x8a6340), hex(0x7a5536), hex(0x9a7049), hex(0x6d4b30)] as RGB[],
   beam: [hex(0x5a3d28), hex(0x4d3322), hex(0x664730)] as RGB[],
@@ -32,8 +40,8 @@ export const P = {
 };
 /** density of grass and leaves, lowered on slower machines */
 export const DETAIL = { k: 1 };
-const R = new Rng(), R2 = new Rng();
-const vary = (c: RGB, r: Rng, a = 0.08): RGB => { const k = 1 + r.j(a), h = r.j(a * 0.35); return [c[0] * k + h, c[1] * k, c[2] * k - h]; };
+export const R = new Rng(), R2 = new Rng();
+export const vary = (c: RGB, r: Rng, a = 0.08): RGB => { const k = 1 + r.j(a), h = r.j(a * 0.35); return [c[0] * k + h, c[1] * k, c[2] * k - h]; };
 
 /** How mossy a spot in the world is, 0..1 */
 export function mossAt(x: number, y: number, z: number) {
@@ -42,7 +50,7 @@ export function mossAt(x: number, y: number, z: number) {
 
 /* ------------------------------------------------------------------ primitives */
 /** Rounded pillow stone sitting on a face. Smooth-shaded, 10 tris / 8 verts. */
-function pillow(g: Geo, f: Frame, u0: number, u1: number, v0: number, v1: number, d: number, b: number, c: RGB, edge = 0.6, base = 0) {
+export function pillow(g: Geo, f: Frame, u0: number, u1: number, v0: number, v1: number, d: number, b: number, c: RGB, edge = 0.6, base = 0) {
   b = Math.min(b, (u1 - u0) * 0.42, (v1 - v0) * 0.42);
   const s = 0.32, { u, v, n } = f;
   const U = [u0, u1, u1, u0], V = [v0, v0, v1, v1], SU = [-1, 1, 1, -1], SV = [-1, -1, 1, 1];
@@ -57,7 +65,7 @@ function pillow(g: Geo, f: Frame, u0: number, u1: number, v0: number, v1: number
   for (let k = 0; k < 4; k++) { const k2 = (k + 1) & 3; g.q(o[k], o[k2], i[k2], i[k]); }
 }
 /** Flat plate in face space. */
-function plate(g: Geo, f: Frame, u0: number, u1: number, v0: number, v1: number, d: number, c: RGB, k = 1, kTop = k) {
+export function plate(g: Geo, f: Frame, u0: number, u1: number, v0: number, v1: number, d: number, c: RGB, k = 1, kTop = k) {
   g.quad(at(f, u0, v0, d), at(f, u1, v0, d), at(f, u1, v1, d), at(f, u0, v1, d), c, k, k, kTop, kTop);
 }
 /** Rough-hewn faceted chunk on a face: crisp flat-shaded planes. */
@@ -151,7 +159,7 @@ function cobbleFace(g: Geo, w: Grid, x: number, y: number, z: number, d: number)
   }
 }
 /** Paved top for masonry: worn flagstones + occasional moss. */
-function flagTop(g: Geo, w: Grid, x: number, y: number, z: number, d: number, mossy: number) {
+export function flagTop(g: Geo, w: Grid, x: number, y: number, z: number, d: number, mossy: number) {
   const f = frame(x, y, z, d);
   g.pen(K.STONE, 0.14);
   plate(g, f, 0, 1, 0, 1, 0, P.mortar, 0.8);
@@ -191,7 +199,7 @@ function macroStone(w: Grid, x: number, y: number, z: number, d: number, id: num
   if (p < 0.88 && ok(mu, 0) && ok(mu, 1)) return [1, 2, mv === 0];
   return null;
 }
-function rockFace(g: Geo, w: Grid, x: number, y: number, z: number, d: number, id: number) {
+export function rockFace(g: Geo, w: Grid, x: number, y: number, z: number, d: number, id: number) {
   const f = frame(x, y, z, d);
   const ms = macroStone(w, x, y, z, d, id);
   if (ms) {
@@ -239,7 +247,7 @@ function rockFace(g: Geo, w: Grid, x: number, y: number, z: number, d: number, i
     }
   }
 }
-function nugget(g: Geo, p: number[], s: number, c: RGB, r: Rng) {
+export function nugget(g: Geo, p: number[], s: number, c: RGB, r: Rng) {
   const n = 5, top: number[] = [p[0] + r.j(s * 0.3), p[1] + s, p[2] + r.j(s * 0.3)], bot = [p[0], p[1] - s, p[2]];
   const ring: number[][] = [], a0 = r.n() * 6;
   for (let i = 0; i < n; i++) { const a = a0 + (i / n) * 6.283, q = s * r.r(0.8, 1.2); ring.push([p[0] + Math.cos(a) * q, p[1] + r.j(s * 0.3), p[2] + Math.sin(a) * q]); }
@@ -304,11 +312,15 @@ function crag(g: Geo, w: Grid, x: number, y: number, z: number) {
 /* ------------------------------------------------------------------ soil & grass */
 /** Shared bumpy height for turf / path tops so neighbours line up. */
 export function bump(x: number, z: number) { return (noise2(x * 1.7, z * 1.7, 31) - 0.5) * 0.12 + (noise2(x * 4.1, z * 4.1, 32) - 0.5) * 0.05; }
-export function grassColor(x: number, z: number, y = 22): RGB {
-  const a = noise2(x * 0.16, z * 0.16, 41), b = noise2(x * 0.6, z * 0.6, 42), c = noise2(x * 2.3, z * 2.3, 43);
-  let q = mixc(P.grassA, P.grassB, clamp((a - 0.35) * 2.2));
-  q = mixc(q, P.grassC, clamp((b - 0.5) * 2));
-  q = mixc(q, P.grassD, clamp((c - 0.62) * 1.6));
+/** which land's grass is being drawn: meadow, steppe, frost, fen, blossom, forest */
+let GB = 0;
+const GRASS = () => [[P.grassA, P.grassB, P.grassC, P.grassD], [hex(0xa98f45), hex(0xc4a552), hex(0x8f7a3c), hex(0xd8bd6e)], [hex(0x74806a), hex(0x8c9684), hex(0x5f6e5c), hex(0xb4bdb4)], [hex(0x3f6a62), hex(0x57807a), hex(0x4a5a80), hex(0x7a70a4)], [hex(0x7c9a48), hex(0x9cb458), hex(0x5f8a48), hex(0xc4cc7a)], [hex(0x4c6e34), hex(0x628040), hex(0x3a5a30), hex(0x8a9a48)]];
+let GP: RGB[][] | null = null;
+export function grassColor(x: number, z: number, m = GB): RGB {
+  const G4 = (GP ??= GRASS())[m] ?? GP[0], a = noise2(x * 0.16, z * 0.16, 41), b = noise2(x * 0.6, z * 0.6, 42), c = noise2(x * 2.3, z * 2.3, 43);
+  let q = mixc(G4[0], G4[1], clamp((a - 0.35) * 2.2));
+  q = mixc(q, G4[2], clamp((b - 0.5) * 2));
+  q = mixc(q, G4[3], clamp((c - 0.62) * 1.6));
   return mulc(q, 0.9 + c * 0.2);
 }
 /** Smoothed "is this trodden?" field shared by turf and path so their border wanders instead of following the grid. */
@@ -328,7 +340,7 @@ function sandness(w: Grid, y: number, wx: number, wz: number) {
 }
 const sandColor = (a: number, b: number): RGB => mulc(mixc(P.sand[1], P.sand[2], noise2(a * 1.6, b * 1.6 + a, 54)), 0.88 + noise2(a * 5, b * 5, 61) * 0.16);
 const groundColor0 = (w: Grid, y: number) => (a: number, b: number): RGB => mixc(mulc(grassColor(a, b), 0.8 + 0.12 * noise2(a * 6, b * 6, 59)), pathColor(a, b), pathness(w, y, a, b));
-function softTop(g: Geo, w: Grid, x: number, y: number, z: number, N: number, drop: number, colf: (wx: number, wz: number) => RGB, edgeDrop = 0.07) {
+export function softTop(g: Geo, w: Grid, x: number, y: number, z: number, N: number, drop: number, colf: (wx: number, wz: number) => RGB, edgeDrop = 0.07) {
   const nb = (i: number, j: number) => { const b = w.get(x + i, y, z + j); return OPAQUE[b] || b === B.STEPS; };
   const e = [nb(-1, 0), nb(1, 0), nb(0, -1), nb(0, 1), nb(-1, -1), nb(1, -1), nb(-1, 1), nb(1, 1)];
   const id: number[] = [], H: number[] = [];
@@ -353,7 +365,7 @@ function softTop(g: Geo, w: Grid, x: number, y: number, z: number, N: number, dr
 }
 const groundColor = (w: Grid, y: number) => { const f = groundColor0(w, y); return (a: number, b: number): RGB => { const s = sandness(w, y, a, b); const c = f(a, b); return s ? mixc(c, sandColor(a, b), s) : c; }; };
 /** One curved blade of grass (2 tris). */
-function blade(g: Geo, x: number, y: number, z: number, h: number, wd: number, a: number, lean: number, c0: RGB, c1: RGB, sway: number) {
+export function blade(g: Geo, x: number, y: number, z: number, h: number, wd: number, a: number, lean: number, c0: RGB, c1: RGB, sway: number) {
   const cx = Math.cos(a), cz = Math.sin(a), lx = -cz * lean, lz = cx * lean;
   g.sway = 0;
   const p0 = g.v(x - cx * wd, y, z - cz * wd, lx * 0.5, 1, lz * 0.5, c0), p1 = g.v(x + cx * wd, y, z + cz * wd, lx * 0.5, 1, lz * 0.5, c0);
@@ -379,7 +391,7 @@ function turfTop(g: Geo, w: Grid, x: number, y: number, z: number) {
     const cl = noise2(wx * 2.6, wz * 2.6, 46);
     const h = (0.07 + 0.36 * Math.pow(cl, 2.4) * 1.9) * (0.5 + lush * 0.8) * (1 - pn * 0.5) * R.r(0.7, 1.35);
     const c = grassColor(wx, wz);
-    blade(g, wx, y + 0.95 + bump(wx, wz), wz, h, R.r(0.02, 0.036), R.n() * 6.28, R.r(0.03, 0.14), mulc(c, 0.62), mixc(mulc(c, 1.2 + cl * 0.2), P.grassB, R.n() * 0.5), 0.5);
+    blade(g, wx, y + 0.95 + bump(wx, wz), wz, h, R.r(0.02, 0.036), R.n() * 6.28, R.r(0.03, 0.14), mulc(c, 0.62), mixc(mulc(c, 1.2 + cl * 0.2), GP![GB][1], R.n() * 0.5), 0.5);
   }
   // scattered pebbles
   if (R.n() < 0.16) { const s = R.r(0.05, 0.13); boulder(g, x + R.r(0.2, 0.8), y + 0.97, z + R.r(0.2, 0.8), s * 1.3, s, s, vary(R.pick(P.rock), R), R, 0.4, 5); }
@@ -460,7 +472,7 @@ function timberFace(g: Geo, w: Grid, x: number, y: number, z: number, d: number)
   const f = frame(x, y, z, d); g.pen(K.SOIL, 0.05);
   R.seed(x, y, z, d + 160);
   const cl = convex(w, x, y, z, d, -1, f), cr = convex(w, x, y, z, d, 1, f);
-  const c = vary(R.pick(P.plaster), R, 0.05);
+  const c0 = vary(R.pick(P.plaster), R, 0.05), pt = PLASTER_TINT[w.getMeta(x, y, z) & 7] ?? PLASTER_TINT[0], c: RGB = [c0[0] * pt[0], c0[1] * pt[1], c0[2] * pt[2]];
   pillow(g, f, cl ? -0.02 : 0, cr ? 1.02 : 1, 0, 1, 0.02, 0.03, c, 0.85);
   g.pen(K.WOOD, 0.12);
   const beam = () => vary(R.pick(P.beam), R, 0.1);
@@ -480,11 +492,11 @@ function timberFace(g: Geo, w: Grid, x: number, y: number, z: number, d: number)
   g.quad(T[0], T[1], T[2], T[3], bc); for (let i = 0; i < 4; i++) { const j = (i + 1) & 3; g.quad(L[i], L[j], T[j], T[i], bc, 0.6, 0.6, 0.9, 0.9); }
 }
 function log(g: Geo, w: Grid, x: number, y: number, z: number, meta: number) {
-  R.seed(x, meta ? 0 : 0, z, 170);
+  R.seed(x, 0, z, 170);
   g.pen(K.WOOD, 0.05);
   const thin = (meta & 4) !== 0, seg = thin ? 7 : 11, r0 = thin ? 0.2 : 0.38;
   const rad: number[] = [], sh: number[] = [], pal: RGB[] = [];
-  for (let i = 0; i < seg; i++) { rad.push(r0 * R.r(0.9, 1.08)); sh.push(R.r(0.72, 1.12)); pal.push(vary(R.pick(P.bark), R, 0.1)); }
+  for (let i = 0; i < seg; i++) { rad.push(r0 * R.r(0.9, 1.08)); sh.push(R.r(0.72, 1.12)); pal.push(vary(meta & 8 ? hex(0xc9c4cf) : R.pick(P.bark), R, 0.1)); }
   const axis = meta & 3; // 0 y, 1 x, 2 z
   const pt = (a: number, r: number, t: number): number[] => {
     const c = Math.cos(a) * r, s = Math.sin(a) * r;
@@ -522,7 +534,7 @@ function leaves(g: Geo, w: Grid, x: number, y: number, z: number, id: number) {
   let open = 0; for (const d of DIRS) { const b = w.get(x + d[0], y + d[1], z + d[2]); if (!isLeaf(b) && !OPAQUE[b]) open++; }
   if (!open) return;
   R.seed(x, y, z, 200);
-  const pal = id === B.LEAFGOLD ? P.gold : id === B.PINE ? P.pine : P.leaf;
+  const pal = id === B.LEAFGOLD ? P.gold : id === B.PINE ? P.pine : id === B.BLOSSOM ? P.blossom : id === B.SILVERLEAF ? P.silver : P.leaf, snowy = id === B.PINE && w.getMeta(x, y, z) === 1;
   const pine = id === B.PINE;
   let ox0 = 0, oz0 = 0, tip = false;
   if (pine) { // lean away from the trunk so boughs form drooping tiers
@@ -556,7 +568,7 @@ function leaves(g: Geo, w: Grid, x: number, y: number, z: number, id: number) {
     let tx = R.j(1), ty = R.j(0.6) - (id === B.PINE ? 0.5 : 0.1), tz = R.j(1); const dt = tx * nx + ty * ny + tz * nz; tx -= nx * dt * 0.7; ty -= ny * dt * 0.7; tz -= nz * dt * 0.7;
     let l = Math.hypot(tx, ty, tz) || 1; tx /= l; ty /= l; tz /= l;
     let ox = ny * tz - nz * ty, oy = nz * tx - nx * tz, oz = nx * ty - ny * tx; l = Math.hypot(ox, oy, oz) || 1; ox /= l; oy /= l; oz /= l;
-    const c = vary(R.pick(pal), R, 0.12), sh = deep * (0.66 + 0.46 * (ny * 0.5 + 0.5));
+    const c = snowy && ny > -0.05 + R.n() * 0.5 ? vary(P.tileSnow[0], R, 0.04) : vary(R.pick(pal), R, 0.12), sh = deep * (0.66 + 0.46 * (ny * 0.5 + 0.5));
     const L = s * (id === B.PINE ? 2.1 : 1.5), wd = s * (id === B.PINE ? 0.5 : 0.8);
     g.sway = 0.3 + R.n() * 0.4;
     const N = [nx * 0.6 + hx + R.j(0.35), ny * 0.6 + hy + 0.15 + R.j(0.3), nz * 0.6 + hz + R.j(0.35)];
@@ -567,7 +579,7 @@ function leaves(g: Geo, w: Grid, x: number, y: number, z: number, id: number) {
   g.sway = 0;
 }
 /** leaf-shaped card pointing out from a base */
-function frond(g: Geo, x: number, y: number, z: number, a: number, len: number, up: number, wd: number, c0: RGB, c1: RGB, sway: number, seg = 3) {
+export function frond(g: Geo, x: number, y: number, z: number, a: number, len: number, up: number, wd: number, c0: RGB, c1: RGB, sway: number, seg = 3) {
   const cx = Math.cos(a), cz = Math.sin(a); let pl = -1, pr = -1;
   for (let i = 0; i <= seg; i++) {
     const t = i / seg, r = len * t, h = up * Math.sin(t * 2.2) , ww = wd * Math.sin(0.35 + t * 2.7) * (i === seg ? 0.05 : 1), c = mixc(c0, c1, t);
@@ -589,10 +601,11 @@ function roofSide(w: Grid, x: number, y: number, z: number, dx: number, dz: numb
   const n = y1 + 1 - y0;
   return [(y - y0) / n, (y + 1 - y0) / n];
 }
-const TILES = () => [P.tile, P.tileTeal, P.tileThatch];
+const TILES = () => [P.tile, P.tileTeal, P.tileThatch, P.tileSlate, P.tileViolet, P.tileGold, P.tileSnow, P.tileBlue];
+export const tones = (i: number) => TILES()[i & 7];
 let TP: RGB[] = [];
 function roofCell(g: Geo, w: Grid, x: number, y: number, z: number) {
-  TP = TILES()[w.getMeta(x, y, z) % 3];
+  TP = tones(w.getMeta(x, y, z));
   const s = [roofSide(w, x, y, z, 1, 0), roofSide(w, x, y, z, -1, 0), roofSide(w, x, y, z, 0, 1), roofSide(w, x, y, z, 0, -1)];
   const open = [0, 1, 2, 3].map((i) => !roofish(w.get(x + [1, -1, 0, 0][i], y, z + [0, 0, 1, -1][i])));
   if (open[0] && open[1]) { s[0] = [s[0][0] / 2, s[0][1] / 2]; s[1] = [s[1][0] / 2, s[1][1] / 2]; }
@@ -685,13 +698,12 @@ function slopeTiles(g: Geo, A: number[], Bb: number[], C: number[], D: number[],
 
 /* ------------------------------------------------------------------ props */
 const FACE = [[0, 1], [1, 0], [0, -1], [-1, 0]]; // meta 0..3 -> facing vector (x,z)
-function oriented(g: Geo, x: number, y: number, z: number, meta: number, fn: () => void, mat: any) {
+export function oriented(g: Geo, x: number, y: number, z: number, meta: number, fn: () => void, mat: any) {
   const [fx, fz] = FACE[meta & 3]; // local +z -> facing
   mat.set(fz, 0, fx, x + 0.5, 0, 1, 0, y, -fx, 0, fz, z + 0.5, 0, 0, 0, 1);
   g.m = mat; fn(); g.m = null;
 }
-import { Matrix4 } from 'three';
-const M = new Matrix4();
+const M = new Mat();
 
 function steps(g: Geo, w: Grid, x: number, y: number, z: number, meta: number) {
   // rises away from the facing side
@@ -723,13 +735,13 @@ function lantern(g: Geo, w: Grid, x: number, y: number, z: number) {
   g.lathe(cx, by, cz, [[0.1, 0], [0.13, 0.03], [0.13, 0.06]], 8, P.brass, 0.8);
   for (let i = 0; i < 4; i++) { const a = i * 1.5708 + 0.785; g.box(cx + Math.cos(a) * 0.115, by + 0.18, cz + Math.sin(a) * 0.115, 0.012, 0.13, 0.012, 0.004, P.iron); }
   g.lathe(cx, by + 0.3, cz, [[0.17, 0], [0.16, 0.03], [0.07, 0.12], [0.03, 0.14], [0.04, 0.18], [0.01, 0.2]], 8, P.brass, 0.9);
-  g.pen(K.FLAME, 0, 0.75); g.ball(cx, by + 0.16, cz, 0.062, 0.092, 0.062, hex(0xffa848), 7, 5, 1);
+  g.pen(K.FLAME, 0, 0.75); g.ball(cx, by + 0.16, cz, 0.062, 0.092, 0.062, w.getMeta(x, y, z) === 1 ? hex(0x9ab8ff) : hex(0xffa848), 7, 5, 1);
 }
 function campfire(g: Geo, x: number, y: number, z: number) {
   R.seed(x, y, z, 260);
   for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.283; boulder(g, x + 0.5 + Math.cos(a) * 0.4, y + 0.04, z + 0.5 + Math.sin(a) * 0.4, 0.11, 0.1, 0.1, vary(P.rock[i % 5], R), R, 0.05, 5); }
   g.pen(K.WOOD, 0.05);
-  for (let i = 0; i < 5; i++) { const a = (i / 5) * 6.283 + 0.4; M.makeRotationY(-a); M.multiply(new Matrix4().makeRotationZ(-0.85)); M.setPosition(x + 0.5 + Math.cos(a) * 0.13, y + 0.16, z + 0.5 + Math.sin(a) * 0.13); g.m = M; g.box(0, 0, 0, 0.045, 0.24, 0.045, 0.02, i & 1 ? hex(0x3a2418) : P.bark[1]); g.m = null; }
+  for (let i = 0; i < 5; i++) { const a = (i / 5) * 6.283 + 0.4; M.makeRotationY(-a); M.multiply(new Mat().makeRotationZ(-0.85)); M.setPosition(x + 0.5 + Math.cos(a) * 0.13, y + 0.16, z + 0.5 + Math.sin(a) * 0.13); g.m = M; g.box(0, 0, 0, 0.045, 0.24, 0.045, 0.02, i & 1 ? hex(0x3a2418) : P.bark[1]); g.m = null; }
   g.pen(K.FLAME, 0, 0.8); g.ball(x + 0.5, y + 0.05, z + 0.5, 0.2, 0.08, 0.2, hex(0xff6a1c), 8, 4, 1);
 }
 /** A teardrop of fire, animated in the shader */
@@ -839,12 +851,13 @@ function beacon(g: Geo, x: number, y: number, z: number, meta: number) {
   if (meta) { g.pen(K.FLAME, 0, 1); g.ball(cx, y + 0.72, cz, 0.32, 0.12, 0.32, hex(0xffa030), 9, 4, 1); flame(g, cx, y + 0.72, cz, 0.3, 1.1, hex(0xffb03a), hex(0xff5a1c)); }
   else { g.pen(K.WOOD, 0.05); for (let i = 0; i < 6; i++) nugget(g, [cx + R.j(0.2), y + 0.7, cz + R.j(0.2)], 0.1, hex(0x3a2a22), R); }
 }
-function moonglass(g: Geo, x: number, y: number, z: number) {
+function moonglass(g: Geo, x: number, y: number, z: number, meta = 0) {
+  const T0 = meta ? mulc(THREAD[meta % THREAD.length], 0.8) : hex(0x5cc8dd), T1 = meta ? mixc(THREAD[meta % THREAD.length], [1, 1, 1], 0.4) : hex(0xb6f2ff);
   R.seed(x, y, z, 340); boulder(g, x + 0.5, y + 0.05, z + 0.5, 0.46, 0.24, 0.46, P.slate[1], R, 0);
   const n = 5 + R.i(3);
   for (let i = 0; i < n; i++) {
     const a = (i / n) * 6.283 + R.n(), q = i === 0 ? 0 : R.r(0.14, 0.32), h = i === 0 ? R.r(0.75, 0.95) : R.r(0.3, 0.62), r = i === 0 ? 0.14 : R.r(0.06, 0.1), lx = Math.cos(a) * q * 1.1, lz = Math.sin(a) * q * 1.1;
-    const cx = x + 0.5 + Math.cos(a) * q, cz = z + 0.5 + Math.sin(a) * q, c = mixc(hex(0x5cc8dd), hex(0xb6f2ff), R.n()); g.pen(K.CRYSTAL, 0.95, 0.5);
+    const cx = x + 0.5 + Math.cos(a) * q, cz = z + 0.5 + Math.sin(a) * q, c = mixc(T0, T1, R.n()); g.pen(K.CRYSTAL, 0.95, 0.5);
     const s = 5, bt: number[][] = [], md: number[][] = [], tp = [cx + lx, y + 0.1 + h, cz + lz];
     for (let k = 0; k < s; k++) { const t = (k / s) * 6.283; bt.push([cx + Math.cos(t) * r, y + 0.08, cz + Math.sin(t) * r]); md.push([cx + lx * 0.72 + Math.cos(t) * r * 1.15, y + 0.1 + h * 0.72, cz + lz * 0.72 + Math.sin(t) * r * 1.15]); }
     for (let k = 0; k < s; k++) { const k2 = (k + 1) % s; g.quad(bt[k], md[k], md[k2], bt[k2], c, 0.6, 1, 1, 0.6); g.tri(md[k], tp, md[k2], c, 1, 1.2, 1); }
@@ -852,7 +865,7 @@ function moonglass(g: Geo, x: number, y: number, z: number) {
 }
 function flowers(g: Geo, x: number, y: number, z: number, meta: number) {
   R.seed(x, y, z, 350); const pals: RGB[][] = [[hex(0xf2e6c8), hex(0xffffff)], [hex(0xd9566b), hex(0xe88a94)], [hex(0x7e8fd8), hex(0xa9b4ea)], [hex(0xf0b23c), hex(0xf6cf6a)]];
-  const pal = pals[(meta || hash3(x >> 2, 0, z >> 2, 4)) & 3]; const n = 5 + R.i(4);
+  const pal = pals[(meta ? meta - (h01(x, 3, z) < 0.3 ? 1 : 0) : hash3(x >> 2, 0, z >> 2, 4)) & 3]; const n = 5 + R.i(4);
   for (let i = 0; i < n; i++) {
     const px = x + R.r(0.12, 0.88), pz = z + R.r(0.12, 0.88), h = R.r(0.2, 0.42), py = y - 0.03 + bump(px, pz), a = R.n() * 6.28, le = R.r(0, 0.07);
     g.pen(K.BLADE, 0.05); blade(g, px, py, pz, h, 0.014, a, le, hex(0x4c662a), hex(0x7d9440), 0.35);
@@ -919,8 +932,12 @@ function pot(g: Geo, x: number, y: number, z: number) {
 /* ------------------------------------------------------------------ dispatch */
 /** Emit all geometry of one cell. */
 export function emitBlock(g: Geo, w: Grid, x: number, y: number, z: number, id: number, meta: number) {
+  { const u = id === B.TURF || id === B.PATH ? meta : w.get(x, y - 1, z); GB = id === B.TURF || id === B.PATH ? meta : u === B.TURF || u === B.PATH ? w.getMeta(x, y - 1, z) : 0; if (GB > 5) GB = 0; GP ??= GRASS(); }
+  if (meta && (id === B.BRICK || id === B.MOSSBRICK || id === B.COBBLE || id === B.ROCK || id === B.SLATE)) { g.tint = STONE_TINT[meta] ?? null; emitBlock1(g, w, x, y, z, id, meta); g.tint = null; } else emitBlock1(g, w, x, y, z, id, meta);
+}
+function emitBlock1(g: Geo, w: Grid, x: number, y: number, z: number, id: number, meta: number) {
   switch (id) {
-    case B.LEAF: case B.LEAFGOLD: case B.PINE: return leaves(g, w, x, y, z, id);
+    case B.LEAF: case B.LEAFGOLD: case B.PINE: case B.BLOSSOM: case B.SILVERLEAF: return leaves(g, w, x, y, z, id);
     case B.TILE: return roofCell(g, w, x, y, z);
     case B.STEPS: return steps(g, w, x, y, z, meta);
     case B.LANTERN: return lantern(g, w, x, y, z);
@@ -932,7 +949,7 @@ export function emitBlock(g: Geo, w: Grid, x: number, y: number, z: number, id: 
     case B.DOOR: return door(g, w, x, y, z, meta);
     case B.FLAG: return flag(g, w, x, y, z, meta);
     case B.BEACON: return beacon(g, x, y, z, meta);
-    case B.MOONGLASS: return moonglass(g, x, y, z);
+    case B.MOONGLASS: return moonglass(g, x, y, z, meta);
     case B.CRAG: return crag(g, w, x, y, z);
     case B.BOULDER: { R2.seed(x, y, z, 440); const m = mossAt(x, y, z); boulder(g, x + 0.5, y + 0.12, z + 0.5, R2.r(0.42, 0.56), R2.r(0.4, 0.55), R2.r(0.4, 0.55), rockColor(B.ROCK, x, y, z, R2), R2, 0.25 + m * 0.6); if (R2.n() < 0.7) boulder(g, x + R2.r(0.1, 0.9), y + 0.03, z + R2.r(0.1, 0.9), 0.2, 0.19, 0.2, rockColor(B.ROCK, x, y, z, R2), R2, 0.3, 6); return; }
     case B.FLOWER: return flowers(g, x, y, z, meta);
@@ -944,7 +961,10 @@ export function emitBlock(g: Geo, w: Grid, x: number, y: number, z: number, id: 
     case B.BENCH: return bench(g, x, y, z, meta);
     case B.HAY: return hay(g, x, y, z);
     case B.POT: return pot(g, x, y, z);
-    case B.WATER: return;
+    case B.WATER: case B.CORE: return;
+    case B.SEAM: return seam(g, x, y, z, meta); case B.CHEST: return chest(g, x, y, z, meta, M); case B.VEIL: return veil(g, x, y, z, meta); case B.SPOOL: return spool(g, x, y, z, meta); case B.SPIRE: return spire(g, x, y, z, meta); case B.DOME: return dome(g, x, y, z, meta);
+    case B.REED: return reeds(g, w, x, y, z); case B.LILY: return lily(g, x, y, z); case B.SPIKE: return spike(g, w, x, y, z); case B.VINE: return vineBridge(g, w, x, y, z); case B.FROST: return frost(g, x, y, z); case B.SIGN: return sign(g, x, y, z, meta); case B.STATUE: return statue(g, x, y, z, meta); case B.BERTH: return berth(g, x, y, z); case B.STALK: return stalk(g, w, x, y, z);
+    case B.RUNE: rune(g, x, y, z, meta); break;
   }
   if (id === B.LOG) return log(g, w, x, y, z, meta);
   for (let d = 0; d < 6; d++) {
@@ -962,7 +982,11 @@ export function emitBlock(g: Geo, w: Grid, x: number, y: number, z: number, id: 
       case B.PLANK: plankFace(g, w, x, y, z, d); break;
       case B.TIMBER: timberFace(g, w, x, y, z, d); break;
       case B.WINDOW: windowFace(g, w, x, y, z, d); break;
-      default: rockFace(g, w, x, y, z, d, id); if (d === 2 && id === B.ROCK) rockMoss(g, x, y, z);
+      case B.SNOW: if (d === 2) snowTop(g, w, x, y, z); else snowFace(g, x, y, z, d); break;
+      case B.ICE: iceFace(g, w, x, y, z, d); break;
+      case B.GLOWCAP: capFace(g, w, x, y, z, d, meta); break;
+      case B.RUNE: rockFace(g, w, x, y, z, d, B.SLATE); break;
+      default: rockFace(g, w, x, y, z, d, id); if (d === 2 && id === B.ROCK && meta !== 2 && meta !== 1) rockMoss(g, x, y, z);
     }
   }
 }

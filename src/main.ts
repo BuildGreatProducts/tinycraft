@@ -4,6 +4,7 @@ import { HOT, ITEMS } from './game/items';
 import { UI } from './ui/ui';
 import { QUALITY } from './render/pipeline';
 import { audio } from './audio/audio';
+import { THREADS } from './game/magic';
 
 const canvas = document.getElementById('world') as HTMLCanvasElement, qs = new URLSearchParams(location.search);
 const loadText = document.querySelector('#load span')!, loadBar = document.querySelector('#load i') as HTMLElement;
@@ -15,7 +16,7 @@ const g = new Game(r), ui = new UI(g);
 /* ------------------------------------------------------------ detail levels */
 const LADDER: [string, number][] = [['high', 1.5], ['high', 1], ['medium', 1], ['medium', 0.8], ['low', 0.75], ['low', 0.55]]; let rung = devicePixelRatio > 1.2 ? 0 : 1, active = '', scale = 1; if (matchMedia('(pointer:coarse)').matches) rung = 3;
 { const gl = r.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'), n = x ? String(gl.getParameter(x.UNMASKED_RENDERER_WEBGL)) : ''; if (/swiftshader|llvmpipe|basic render/i.test(n)) rung = 5; else if (/intel(?!.*arc)|mali|adreno|powervr/i.test(n)) rung = Math.max(rung, 2); if (qs.has('dev')) rung = 1; }
-function applyQuality() { const p = ui.prefs.quality; let q: string; if (p === 'auto') [q, scale] = LADDER[rung]; else { q = p; scale = p === 'high' ? 1.5 : p === 'medium' ? 1 : 0.75; } if (q !== active) { active = q; g.pipe.setQuality(QUALITY[q]); } g.chunks?.setDetail(q === 'high' ? 1 : q === 'medium' ? 0.72 : 0.45); size(); }
+function applyQuality() { const p = ui.prefs.quality; let q: string; if (p === 'auto') [q, scale] = LADDER[rung]; else { q = p; scale = p === 'high' ? 1.5 : p === 'medium' ? 1 : 0.75; } if (q !== active) { active = q; g.pipe.setQuality(QUALITY[q]); } const S = g.stream; if (S) { if (q === 'high') S.setDetail(1, 54, 176); else if (q === 'medium') S.setDetail(0.72, 48, 150); else S.setDetail(0.45, 40, 120); } size(); }
 function size() { const dpr = Math.min(devicePixelRatio, scale > 1 ? scale : 1) * Math.min(1, scale); const w = Math.max(2, Math.round(innerWidth * dpr)), h = Math.max(2, Math.round(innerHeight * dpr)); r.setSize(w, h, false); g.pipe.resize(w, h); g.cam.aspect = innerWidth / innerHeight; g.cam.updateProjectionMatrix(); }
 ui.onQuality = applyQuality; addEventListener('resize', size);
 
@@ -24,8 +25,8 @@ const typing = (e: Event) => (e.target as HTMLElement).tagName === 'INPUT';
 addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return; const c = e.code; if (g.mode === 'title') { if (c === 'Escape' && ui.open) ui.close(); return; } if (typing(e) && c !== 'Escape') return; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(c)) e.preventDefault(); if (e.repeat) return; audio.start();
   if (g.photo) { if (c === 'Escape' || c === 'KeyP') ui.photo(false); else if (c === 'KeyQ') g.yawT -= Math.PI / 8; else if (c === 'KeyR') g.yawT += Math.PI / 8; return; }
-  if (c === 'Escape') return ui.open ? ui.close() : ui.show('menu'); if (c === 'KeyE' || c === 'Tab') return ui.open === 'pack' ? ui.close() : ui.show('pack'); if (c === 'KeyH' && !ui.open) return ui.show('help'); if (ui.open) return;
-  if (c === 'KeyP') return ui.photo(true); if (c === 'KeyM') { audio.muted = !audio.muted; audio.setVolumes(); ui.toast(audio.muted ? 'Sound off' : 'Sound on'); return; } if (c === 'KeyQ') { g.yawT -= Math.PI / 4; audio.ui('tick'); return; } if (c === 'KeyR') { g.yawT += Math.PI / 4; audio.ui('tick'); return; } if (c === 'KeyF') { g.mouse.r = true; g.placeCd = 0; return; } if (/^Digit[1-9]$/.test(c)) return ui.select(+c[5] - 1); g.keys.add(c);
+  if (c === 'Escape') return ui.open ? ui.close() : ui.show('menu'); if (c === 'KeyM' && ui.open === 'chart') return ui.close(); if (c === 'KeyK' && ui.open === 'book') return ui.close(); if (c === 'KeyE' || c === 'Tab') return ui.open === 'pack' ? ui.close() : ui.show('pack'); if (c === 'KeyH' && !ui.open) return ui.show('help'); if (ui.open) return;
+  if (c === 'KeyP') return ui.photo(true); if (c === 'KeyM') return ui.map('look'); if (c === 'KeyK') return ui.show('book'); if (c === 'KeyN') { audio.muted = !audio.muted; audio.setVolumes(); ui.toast(audio.muted ? 'Sound off' : 'Sound on'); return; } if (c === 'KeyT') return g.travel.toggle(); if (c === 'KeyY') { if (g.travel.ride) g.travel.toggle(); else g.travel.whistle('dragon'); return; } if (c === 'KeyG') { g.magic.cast(); return; } { const i = THREADS.findIndex((t) => t.code === c); if (i >= 0) return g.magic.pick(i); } if (c === 'KeyQ') { g.yawT -= Math.PI / 4; audio.ui('tick'); return; } if (c === 'KeyR') { g.yawT += Math.PI / 4; audio.ui('tick'); return; } if (c === 'KeyF') { g.mouse.r = true; g.placeCd = 0; return; } if (/^Digit[1-9]$/.test(c)) return ui.select(+c[5] - 1); g.keys.add(c);
 });
 addEventListener('keyup', (e) => { g.keys.delete(e.code); if (e.code === 'KeyF') g.mouse.r = false; });
 addEventListener('blur', () => { g.keys.clear(); g.mouse.l = g.mouse.r = false; });

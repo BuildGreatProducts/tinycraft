@@ -1,7 +1,19 @@
-import * as THREE from 'three';
+/** Just enough of a 4×4 matrix to tip shapes about; column-major like three.js, which can stand in for it. */
+export class Mat {
+  elements = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+  set(a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number, o: number, p: number) { this.elements = [a, e, i, m, b, f, j, n, c, g, k, o, d, h, l, p]; return this; }
+  makeRotationX(t: number) { const c = Math.cos(t), s = Math.sin(t); return this.set(1, 0, 0, 0, 0, c, -s, 0, 0, s, c, 0, 0, 0, 0, 1); }
+  makeRotationY(t: number) { const c = Math.cos(t), s = Math.sin(t); return this.set(c, 0, s, 0, 0, 1, 0, 0, -s, 0, c, 0, 0, 0, 0, 1); }
+  makeRotationZ(t: number) { const c = Math.cos(t), s = Math.sin(t); return this.set(c, -s, 0, 0, s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1); }
+  multiply(m: { elements: number[] }) { const a = this.elements, b = m.elements, o: number[] = []; for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o.push(a[r] * b[c * 4] + a[r + 4] * b[c * 4 + 1] + a[r + 8] * b[c * 4 + 2] + a[r + 12] * b[c * 4 + 3]); this.elements = o; return this; }
+  setPosition(x: number, y: number, z: number) { const e = this.elements; e[12] = x; e[13] = y; e[14] = z; return this; }
+}
+/** plain arrays, ready to be sent between threads */
+export interface GeoData { pos: Float32Array; nrm: Int8Array; col: Uint8Array; ext: Uint8Array; idx: Uint16Array | Uint32Array; ball: [number, number, number, number] }
+export function ballOf(p: Float32Array): [number, number, number, number] { const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < p.length; i++) { const k = i % 3; if (p[i] < lo[k]) lo[k] = p[i]; if (p[i] > hi[k]) hi[k] = p[i]; } return [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2, Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2]; }
 
 /** Surface kinds understood by the world shader (ext.x). */
-export const K = { STONE: 0, SOIL: 1, WOOD: 2, LEAF: 3, CLOTH: 4, TILE: 5, METAL: 6, WINDOW: 7, FLAME: 8, CRYSTAL: 9, SKIN: 10, BLADE: 11 } as const;
+export const K = { STONE: 0, SOIL: 1, WOOD: 2, LEAF: 3, CLOTH: 4, TILE: 5, METAL: 6, WINDOW: 7, FLAME: 8, CRYSTAL: 9, SKIN: 10, BLADE: 11, POND: 12 } as const;
 
 export type RGB = [number, number, number];
 export const hex = (h: number): RGB => [((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255];
@@ -21,10 +33,13 @@ export class Geo {
   // pen state
   kind = 0; glow = 0; sway = 0; gloss = 0;
   // optional affine transform
-  m: THREE.Matrix4 | null = null;
-  private tv = new THREE.Vector3();
+  m: { elements: number[] } | null = null;
+  /** colours are multiplied by this, for stone and plaster in other shades */
+  tint: RGB | null = null;
+  /** set on the main thread, where three.js lives */
+  static make: (d: GeoData) => any = () => null;
 
-  reset() { this.nv = this.ni = 0; this.m = null; this.kind = this.glow = this.sway = this.gloss = 0; }
+  reset() { this.nv = this.ni = 0; this.m = this.tint = null; this.kind = this.glow = this.sway = this.gloss = 0; }
   pen(kind: number, gloss = 0, glow = 0, sway = 0) { this.kind = kind; this.gloss = gloss; this.glow = glow; this.sway = sway; }
 
   private growV() {
@@ -36,14 +51,15 @@ export class Geo {
     const i = this.nv++;
     if (i * 3 + 3 > this.pos.length) this.growV();
     if (this.m) {
-      const t = this.tv.set(x, y, z).applyMatrix4(this.m); x = t.x; y = t.y; z = t.z;
-      t.set(nx, ny, nz).transformDirection(this.m); nx = t.x; ny = t.y; nz = t.z;
+      const e = this.m.elements, X = x, Y = y, Z = z, A = nx, B = ny, C = nz;
+      x = e[0] * X + e[4] * Y + e[8] * Z + e[12]; y = e[1] * X + e[5] * Y + e[9] * Z + e[13]; z = e[2] * X + e[6] * Y + e[10] * Z + e[14];
+      nx = e[0] * A + e[4] * B + e[8] * C; ny = e[1] * A + e[5] * B + e[9] * C; nz = e[2] * A + e[6] * B + e[10] * C;
     }
     const p = i * 3, q = i * 4;
     this.pos[p] = x; this.pos[p + 1] = y; this.pos[p + 2] = z;
     const l = 127 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
     this.nrm[q] = nx * l; this.nrm[q + 1] = ny * l; this.nrm[q + 2] = nz * l;
-    this.col[q] = c8(c[0] * k); this.col[q + 1] = c8(c[1] * k); this.col[q + 2] = c8(c[2] * k); this.col[q + 3] = 255;
+    const T = this.tint; if (T) { this.col[q] = c8(c[0] * k * T[0]); this.col[q + 1] = c8(c[1] * k * T[1]); this.col[q + 2] = c8(c[2] * k * T[2]); } else { this.col[q] = c8(c[0] * k); this.col[q + 1] = c8(c[1] * k); this.col[q + 2] = c8(c[2] * k); } this.col[q + 3] = 255;
     this.ext[q] = this.kind; this.ext[q + 1] = c8(this.glow); this.ext[q + 2] = c8(this.sway); this.ext[q + 3] = c8(this.gloss);
     return i;
   }
@@ -136,17 +152,11 @@ export class Geo {
     for (let j = 0; j < rings; j++) for (let i = 0; i < seg; i++) { const i2 = (i + 1) % seg; this.q(rows[j][i], rows[j + 1][i], rows[j + 1][i2], rows[j][i2]); }
   }
 
-  build(): THREE.BufferGeometry | null {
-    if (!this.ni) return null;
-    const g = new THREE.BufferGeometry(), n = this.nv;
-    g.setAttribute('position', new THREE.BufferAttribute(this.pos.slice(0, n * 3), 3));
-    g.setAttribute('normal', new THREE.BufferAttribute(this.nrm.slice(0, n * 4), 4, true));
-    g.setAttribute('color', new THREE.BufferAttribute(this.col.slice(0, n * 4), 4, true));
-    g.setAttribute('ext', new THREE.BufferAttribute(this.ext.slice(0, n * 4), 4, false));
-    g.setIndex(new THREE.BufferAttribute(n < 65536 ? new Uint16Array(this.idx.subarray(0, this.ni)) : this.idx.slice(0, this.ni), 1));
-    g.computeBoundingSphere();
-    return g;
+  data(): GeoData | null {
+    if (!this.ni) return null; const n = this.nv, pos = this.pos.slice(0, n * 3);
+    return { pos, nrm: this.nrm.slice(0, n * 4), col: this.col.slice(0, n * 4), ext: this.ext.slice(0, n * 4), idx: n < 65536 ? new Uint16Array(this.idx.subarray(0, this.ni)) : this.idx.slice(0, this.ni), ball: ballOf(pos) };
   }
+  build(): any { const d = this.data(); return d ? Geo.make(d) : null; }
 }
 
 export interface Frame { o: number[]; u: number[]; v: number[]; n: number[] }

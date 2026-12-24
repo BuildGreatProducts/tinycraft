@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { U } from './globals';
-import { H, W } from '../world/world';
+import { H, LW } from '../world/world';
 
 const COMMON = /* glsl */ `
 precision highp sampler3D;
@@ -8,9 +8,12 @@ uniform float uTime, uNight, uShadowTexel, uShadowSpan, uFocusDist, uCut, uSoft;
 uniform vec3 uSunDir, uSunCol, uSky, uGnd, uFog, uFogLow, uCutPos, uCutDir;
 uniform vec4 uCarry;
 uniform sampler3D uVolA, uVolB;
-uniform sampler2D uShadow, uShadowDyn, uDetail;
+uniform sampler2D uShadow, uShadowDyn, uDetail, uCover;
+uniform vec4 uWin;
 uniform mat4 uShadowM;
-const vec3 DIM = vec3(${W}.0, ${W}.0, ${H}.0);
+const vec3 DIM = vec3(${LW}.0, ${LW}.0, ${H}.0);
+/* 1 where a chunk of full detail stands, 0 where only the far skin is drawn; the two dither into each other */
+float cover(vec2 p){ vec2 d=abs(p-uWin.xy); return max(d.x,d.y)>63.0 ? 0.0 : texture2D(uCover,p/${LW}.0).r; }
 float ign(vec2 p){ return fract(52.9829189*fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 vec4 volA(vec3 p){ return texture(uVolA, p.xzy/DIM); }
 vec4 volB(vec3 p){ vec4 v = texture(uVolB, p.xzy/DIM); return v*v*4.0; }
@@ -20,10 +23,10 @@ float shadow(vec3 wp, vec3 n){
   vec4 s = uShadowM*vec4(q,1.0); vec3 p = s.xyz*0.5+0.5;
   if(p.x<0.0||p.y<0.0||p.x>1.0||p.y>1.0||p.z>1.0) return 1.0;
   float a = ign(gl_FragCoord.xy)*6.2831853, px = uShadowTexel;
-  float bias = 0.00035;
+  float bias = 0.00021;
   float bl=0.0, bn=0.0;
   for(int i=0;i<6;i++){ float r=sqrt((float(i)+0.5)/6.0)*0.55/uShadowSpan, t=a+float(i)*2.39996; float d=texture2D(uShadow,p.xy+vec2(cos(t),sin(t))*r).x; if(d<p.z-bias){bl+=d;bn+=1.0;} }
-  float pen = bn>0.0 ? clamp((p.z-bl/bn)*3.1, 0.0, 1.0) : 0.12;
+  float pen = bn>0.0 ? clamp((p.z-bl/bn)*5.4, 0.0, 1.0) : 0.12;
   float rad = mix(0.035, 0.62, pen)/uShadowSpan; rad=max(rad, px*1.4);
   float v=0.0, vd=0.0;
   int N=int(uSoft);
@@ -59,6 +62,7 @@ void main(){
   int k = int(vE.x+0.5);
   float glow = vE.y/255.0, gloss = vE.w/255.0;
   #ifdef CUTAWAY
+  { float cv=cover(vW.xz-normalize(vN).xz*0.06); if(cv<0.995 && ign(gl_FragCoord.xy)>=cv) discard; }
   if(uCut>0.001){
     vec3 r = vW-uCutPos; float t = dot(r,uCutDir); vec3 pr = r-uCutDir*t; float d = length(pr*vec3(1.0,0.85,1.0));
     float rad = (2.3+max(t,0.0)*0.14)*uCut;
@@ -161,15 +165,35 @@ export function worldMaterial(cut = false) {
     uniforms: { ...U, uTint: { value: new THREE.Vector4(0, 0, 0, 0) }, uFlash: { value: 0 }, uOpacity: { value: 1 } }, side: THREE.DoubleSide,
   });
 }
+/** The far skin: same light, no volumes, no fine carving. */
+const FRAG_FAR = /* glsl */ `
+${COMMON}
+varying vec3 vW, vN; varying vec4 vC, vE; varying float vD;
+void main(){
+  int k = int(vE.x+0.5)-32; float dn=ign(gl_FragCoord.xy); vec3 Ng=normalize(vN);
+  if(dn<cover(vW.xz-Ng.xz*0.06)) discard; if(dn<smoothstep(uWin.w*0.84,uWin.w,length(vW.xz-uWin.xy))) discard;
+  if(!gl_FrontFacing) Ng=-Ng; vec3 V=normalize(cameraPosition-vW), an=abs(Ng); vec2 uv = an.y>0.62 ? vW.xz : (an.x>an.z ? vW.zy : vW.xy);
+  vec4 det=texture2D(uDetail,uv*0.42+0.13), det2=texture2D(uDetail,uv*0.071+0.37), d3=texture2D(uDetail,uv*0.19+0.61); float ao=vC.a; vec3 alb=vC.rgb*vC.rgb*(vC.rgb*0.3+0.7); vec3 N=Ng;
+  float bs = k==3 ? 0.9 : k==11 ? 0.22 : k==0 ? 0.5 : 0.18; N=normalize(Ng+vec3(det.r-0.5,(d3.g-0.5)*0.4,det.g-0.5)*bs+vec3(d3.r-0.5,0.0,d3.b-0.5)*bs*0.8);
+  if(k==3){ alb*=0.35+1.25*smoothstep(0.3,0.75,det.r*0.6+d3.r*0.5); alb*=mix(0.45,1.05,smoothstep(-0.3,0.8,Ng.y)); } else if(k==5){ float r=fract((an.y>0.5? vW.y*1.0+0.1 : vW.y)*3.0+det2.r*0.4); alb*=0.72+0.5*det.r+0.18*r; } else { alb*=mix(1.0,0.6+det.r*0.8,0.8); alb*=mix(1.0,0.7+det2.g*0.6,0.75); }
+  if(k==0&&an.y<0.62){ float cr=smoothstep(0.55,0.95,d3.b); alb*=1.0-0.45*cr; }
+  float NoL=dot(N,uSunDir), sh=shadow(vW,Ng), wrap=(k==3||k==11)?0.3:0.05, dif=clamp((NoL+wrap)/(1.0+wrap),0.0,1.0); vec3 sun=uSunCol*sh, amb=mix(uGnd,uSky,N.y*0.5+0.5)*(ao*ao*0.8+ao*0.2)*0.86+alb*(1.0-ao)*0.4*uSunCol*0.3;
+  vec3 col=alb*(sun*dif*mix(0.6,1.0,ao)+amb+vec3(1.0,0.56,0.2)*0.05*uNight); float fr=pow(1.0-clamp(dot(N,V),0.0,1.0),4.0); vec3 Hh=normalize(uSunDir+V);
+  if(k==7){ vec2 w=abs(fract(vec2(uv.x,uv.y))-0.5); float pane=step(w.x,0.32)*step(w.y,0.38); float fl=0.88+0.12*sin(uTime*1.3+floor(vW.x)*3.1+floor(vW.z)*5.3); vec3 wall=vec3(0.20,0.15,0.10)*(sun*dif+amb); vec3 day=vec3(0.05,0.075,0.085)+uSky*0.2; col=mix(wall,mix(day,vec3(0.75,0.36,0.10)*5.0*fl,uNight),pane); }
+  if(k==8){ col=vec3(1.0,0.42,0.10)*(0.7+4.5*uNight); } if(k==9){ col=alb*(1.0+2.6*uNight)+alb*(sun*dif+amb)*0.5; } if(k==6) col+=alb*sun*pow(clamp(dot(N,Hh),0.0,1.0),24.0)*2.5;
+  if(k==12){ vec2 q=vW.xz; float n1=texture2D(uDetail,q*0.17+vec2(uTime*0.01,uTime*0.007)).g, n2=texture2D(uDetail,q*0.31-uTime*0.013).g; N=normalize(vec3((n1-0.5)*0.35,1.0,(n2-0.5)*0.35)); fr=0.03+0.97*pow(1.0-clamp(dot(N,V),0.0,1.0),5.0); bool icy=vC.b*vC.b>0.5; vec3 b=an.y>0.5?(icy?vec3(0.25,0.42,0.5):vec3(0.035,0.12,0.13)):vec3(0.35,0.5,0.52); col=b*(uSunCol*sh*0.8+uSky*0.8)+mix(uFog,uSky,0.6)*(fr*1.1+0.05)+uSunCol*sh*pow(clamp(dot(N,Hh),0.0,1.0),200.0)*2.5; }
+  col=fogged(col,vW,vD); if(!(dot(col,col)<1.0e6)) col=uFog*0.5; gl_FragColor=vec4(max(col,vec3(0.0)),1.0);
+}`;
+export const farMaterial = () => new THREE.ShaderMaterial({ vertexShader: VERT_WORLD, fragmentShader: FRAG_FAR, uniforms: { ...U }, side: THREE.DoubleSide });
 export const shadowMaterial = () => new THREE.ShaderMaterial({
-  vertexShader: /* glsl */ `attribute vec4 ext; varying float vK; ${VERT_FX}
+  vertexShader: /* glsl */ `attribute vec4 ext; varying float vK; varying vec2 vP; ${VERT_FX}
   void main(){ vec4 p=vec4(position,1.0);
   #ifdef USE_INSTANCING
   p=instanceMatrix*p;
   #endif
-  vec4 wp=modelMatrix*p; vK=ext.x; gl_Position=projectionMatrix*viewMatrix*wp; }`,
-  fragmentShader: /* glsl */ `varying float vK; void main(){ if(vK>7.5&&vK<8.5) discard; gl_FragColor=vec4(1.0); }`,
-  uniforms: { uTime: U.uTime, uWind: U.uWind }, side: THREE.DoubleSide, colorWrite: false,
+  vec4 wp=modelMatrix*p; vK=ext.x; vP=wp.xz; gl_Position=projectionMatrix*viewMatrix*wp; }`,
+  fragmentShader: /* glsl */ `varying float vK; varying vec2 vP; uniform sampler2D uCover; uniform vec4 uWin; void main(){ float k=mod(vK+0.5,32.0); if(k>8.0&&k<9.0) discard; if(vK>31.5){ vec2 d=abs(vP-uWin.xy); if(max(d.x,d.y)<63.0&&texture2D(uCover,vP/${LW}.0).r>0.5) discard; } gl_FragColor=vec4(1.0); }`,
+  uniforms: { uTime: U.uTime, uWind: U.uWind, uCover: U.uCover, uWin: U.uWin }, side: THREE.DoubleSide, colorWrite: false,
 });
 
 /** Pond, stream and waterfalls. */
@@ -181,6 +205,7 @@ export const waterMaterial = () => new THREE.ShaderMaterial({
   varying vec3 vW, vN; varying vec4 vA; varying float vD;
   float h(vec2 p){ return texture2D(uDetail,p).g; }
   void main(){
+    { float cv=cover(vW.xz); if(cv<0.995 && ign(gl_FragCoord.xy)>=cv) discard; }
     vec3 V=normalize(cameraPosition-vW); float t=uTime; bool fall=vA.y>0.5;
     vec3 N; float foam; vec3 base; float al;
     vec2 fl = vA.zw*2.0-1.0;
@@ -216,9 +241,9 @@ export const backdropMaterial = () => new THREE.ShaderMaterial({
   side: THREE.DoubleSide, uniforms: { ...U },
   vertexShader: /* glsl */ `varying vec3 vW, vN; varying float vD; void main(){ vec4 w=modelMatrix*vec4(position,1.0); vW=w.xyz; vN=normal; vec4 mv=viewMatrix*w; vD=-mv.z; gl_Position=projectionMatrix*mv; }`,
   fragmentShader: /* glsl */ `${COMMON}
-  varying vec3 vW, vN; varying float vD; uniform sampler2D uRim;
+  varying vec3 vW, vN; varying float vD; uniform sampler2D uLand;
   void main(){
-    if(uCut>0.001){ vec3 o=cameraPosition, d=normalize(vW-o); if(d.y<-0.05){ float t0=(16.0-o.y)/d.y, t1=(0.0-o.y)/d.y; for(int i=0;i<28;i++){ vec3 q=o+d*mix(t0,t1,(float(i)+0.5)/28.0); vec2 c=q.xz-40.0; if(length(c)<texture2D(uRim,vec2(atan(c.y,c.x)/6.2831853,0.5)).r){ vec4 e2=texture2D(uDetail,vec2(q.x-q.z,q.y)*0.11); gl_FragColor=vec4(vec3(0.040,0.029,0.022)*(0.5+e2.r*0.8)*(dot(uSky,vec3(0.33))*1.9+0.12)*mix(0.45,1.0,q.y/16.0),1.0); return; } } } }
+    if(uCut>0.001){ vec3 o=cameraPosition, d=normalize(vW-o); if(d.y<-0.05){ float t0=(16.0-o.y)/d.y, t1=(0.0-o.y)/d.y; for(int i=0;i<28;i++){ vec3 q=o+d*mix(t0,t1,(float(i)+0.5)/28.0); if(texture2D(uLand,q.xz/256.0).r>0.72){ vec4 e2=texture2D(uDetail,vec2(q.x-q.z,q.y)*0.11); gl_FragColor=vec4(vec3(0.040,0.029,0.022)*(0.5+e2.r*0.8)*(dot(uSky,vec3(0.33))*1.9+0.12)*mix(0.45,1.0,q.y/16.0),1.0); return; } } } }
     vec3 N=normalize(vN); float y=(vW.y+92.0)/62.0; float d=clamp(dot(N,uSunDir),0.0,1.0);
     float n=texture2D(uDetail,vW.xz*0.006).g, n2=texture2D(uDetail,vW.xz*0.021).r;
     float trees=smoothstep(0.35,0.65,texture2D(uDetail,vW.xz*0.05).r);

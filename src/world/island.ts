@@ -1,5 +1,5 @@
-import { B, OPAQUE, SOLID } from './blocks';
-import { H, W, World } from './world';
+import { B, OPAQUE } from './blocks';
+import { Box } from './world';
 import { Rng, clamp, fbm2, h01, lerp, noise2, smooth, vnoise3 } from '../core/rng';
 
 /** Landmarks other systems care about (spawn points, animated bits, sound emitters). */
@@ -14,6 +14,8 @@ export interface Sites {
   falls: [number, number, number][];
   crystal: [number, number, number];
 }
+/** the first island keeps exactly the shape it had when it was the whole world, so old saves still fit */
+const W = 80, H = 64;
 const C = 40, G = 20;           // island centre, meadow level
 const KX = 29, KZ = 29, KY = 27; // keep crag centre & level
 
@@ -23,7 +25,7 @@ function rim(x: number, z: number, s: number) {
   return 29.5 + (noise2(u, v, s + 1) - 0.35) * 8 + (noise2(u * 3.1, v * 3.1, s + 2) - 0.5) * 4;
 }
 
-export function generate(w: World, seed = 7): Sites {
+export function generate(w: Box, seed = 7): Sites {
   const S = seed * 101, r = new Rng(seed);
   const h = new Int16Array(W * W).fill(-1);
   const hi = (x: number, z: number) => (x < 0 || z < 0 || x >= W || z >= W ? -1 : h[z * W + x]);
@@ -104,7 +106,7 @@ export function generate(w: World, seed = 7): Sites {
   /* ---- water ---- */
   for (let z = 0; z < W; z++) for (let x = 0; x < W; x++) {
     const m = Math.min(streamD(x, z) - 1.05, pondD(x, z)), t = hi(x, z); if (t < 0 || m >= 0 || t > wl) continue;
-    for (let y = t + 1; y <= wl; y++) w.set(x, y, z, B.WATER, 0);
+    for (let y = t + 1; y <= wl; y++) w.set(x, y, z, B.WATER, x > 47 ? (z < 46 ? 17 : 16) : 0);
     if (OPAQUE[w.get(x, t, z)]) w.set(x, t, z, h01(x, 3, z) < 0.5 ? B.SAND : B.PATH);
   }
   // sandy banks
@@ -274,5 +276,4 @@ export function generate(w: World, seed = 7): Sites {
     folk: [{ x: 39, z: 52, r: 5, kind: 0 }, { x: 35, z: 55, r: 3, kind: 1 }, { x: 42, z: 50, r: 4, kind: 2 }, { x: 33, z: 29, r: 4, kind: 3 }, { x: 31, z: 30, r: 4, kind: 4 }, { x: 38, z: 59, r: 3, kind: 5 }, { x: 24, z: 59, r: 4, kind: 1 }, { x: 46, z: 50, r: 3, kind: 4 }],
     sheep: [[24, 49], [27, 52], [30, 54], [17, 47], [47, 63]], hens: [[41, 59], [43, 57], [34, 58], [48, 52]],
   };
-  void SOLID;
 }

@@ -1,5 +1,5 @@
 // Drives the real game headlessly: node tools/play.cjs scenario.js outPrefix [w] [h] [dpr]
-// The scenario exports async ({ page, run, shot, sim }) => {}; `run` evaluates in the page, `sim(s)` advances time without drawing.
+// The scenario exports async ({ page, run, shot, sim, settle, go }) => {}; `run` evaluates in the page, `sim(s)` advances time without drawing.
 const { chromium } = require('playwright'); const path = require('path');
 (async () => {
   const [file, out = 'shot', w = 1280, h = 800, dpr = 1] = process.argv.slice(2);
@@ -8,7 +8,11 @@ const { chromium } = require('playwright'); const path = require('path');
   page.on('console', (m) => { if (m.type() !== 'debug') console.log(m.type(), m.text().slice(0, 700)); }); page.on('pageerror', (e) => { bad++; console.log('PAGEERR', (e.stack || e.message).slice(0, 700)); });
   await page.goto((process.env.URL || 'http://localhost:5199/') + '?dev'); await page.waitForFunction('window.READY', null, { timeout: 200000 });
   const run = (f, a) => page.evaluate(f, a); const sim = (s) => run((s) => { for (let i = 0; i < s * 30; i++) step(1 / 30, false); }, s);
-  const shot = async (n) => { await run(() => { G.chunks.flush(0, 0, 100); step(1 / 60); G.r.getContext().finish(); }); await page.screenshot({ path: `${out}-${n}.png` }); };
-  try { await require(path.resolve(file))({ page, run, shot, sim }); } catch (e) { bad++; console.log('SCENARIO', e.message.slice(0, 900)); }
+  // let the workers finish whatever is around the player
+  const settle = async (r = 150) => { for (let i = 0; i < 400; i++) { const ok = await run((r) => { G.stream.update(G.pb.x, G.pb.z, 0.4, 200); return !G.stream.busyJobs && G.stream.ready(G.pb.x, G.pb.z, Math.min(r, G.stream.near - 9)) >= 1; }, r); if (ok) return; await page.waitForTimeout(40); } console.log('settle timed out'); };
+  const shot = async (n) => { await settle(); await run(() => { step(1 / 60); G.r.getContext().finish(); }); await page.screenshot({ path: `${out}-${n}.png` }); };
+  // stand somewhere, wherever it is, without the fade
+  const go = async (x, z, y) => { await run(([x, z]) => { const p = G.pb; if (G.travel.ride) G.travel.hopOff(true); p.x = x; p.z = z; p.y = p.vis = 60; p.vx = p.vy = p.vz = 0; G.stream.px = x; G.stream.pz = z; }, [x, z]); await settle(); await run(([y]) => { const p = G.pb; p.y = p.vis = y ?? G.life.groundY(p.x, p.z, 21); p.vy = 0; G.focus.set(p.x, p.y + 1, p.z); }, [y]); };
+  try { await require(path.resolve(file))({ page, run, shot, sim, settle, go }); } catch (e) { bad++; console.log('SCENARIO', e.message.slice(0, 900)); }
   await b.close(); process.exit(bad ? 1 : 0);
 })();
