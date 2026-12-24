@@ -18,8 +18,13 @@ export class Hud {
     add('way', `<div id="way" class="hud" aria-hidden="true" hidden><div class="n">${NEEDLE}</div><b></b></div>`); add('goal', `<div id="goal" class="hud" aria-hidden="true" hidden>${icon('needle')}</div>`);
     add('prompt', `<button id="prompt" class="hud" tabindex="-1" hidden>${cap('E')}<span class="g"></span><span class="l"></span></button>`); add('signs', `<div id="signs" class="hud" aria-hidden="true"></div>`); add('feed', `<div id="feed" class="hud" aria-live="polite"></div>`);
     add('hoop', `<div id="hoop" class="hud" hidden><div class="dial"><button class="hoop" data-a="weave" aria-label="Weave the stitch"><svg class="ring" viewBox="0 0 100 100" aria-hidden="true"><circle class="bg" cx="50" cy="50" r="45"/><circle class="fg" cx="50" cy="50" r="45" pathLength="100"/></svg><span class="cloth"></span></button><kbd>G</kbd></div><div class="side"><b id="stitch"></b><div id="spools">${THREADS.map((t, i) => `<button data-th="${i}" title="${t.name}" style="--c:${t.css}">${SPOOL(t.css)}${cap(t.key)}</button>`).join('')}</div></div></div>`);
-    this.$.prompt.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.use(); });
+    // the label often floats over the very thing one wants to dig: a short press uses it, a long one goes through to the world behind
+    const P = this.$.prompt, M = this.g.mouse, at = (e: PointerEvent) => { M.x = e.clientX; M.y = e.clientY; M.on = true; };
+    P.addEventListener('pointerdown', (e) => { e.preventDefault(); at(e); if (e.button === 2) this.through(true); else if (!e.button) { this.press = 0.2; this.pressR = this.g.touchBuild && e.pointerType === 'touch'; } }); P.addEventListener('pointermove', at); P.addEventListener('contextmenu', (e) => e.preventDefault());
+    addEventListener('pointerup', () => { P.classList.remove('aside'); if (this.press > 0) { this.press = 0; this.use(); } }); addEventListener('pointercancel', () => { P.classList.remove('aside'); this.press = 0; });
   }
+  private press = 0; private pressR = false;
+  private through(right: boolean) { this.press = 0; this.$.prompt.classList.add('aside'); if (right) { this.g.mouse.r = true; this.g.placeCd = 0; } else this.g.mouse.l = true; }
   use() { const p = this.g.prompts.cur; if (!p) return false; again(this.$.prompt, 'hit'); p.use(); return true; }
 
   /* what to do */
@@ -39,6 +44,7 @@ export class Hud {
 
   private at(x: number, y: number, z: number): [number, number, boolean] { this.v.set(x, y, z).project(this.g.cam); return [((this.v.x + 1) / 2) * innerWidth, ((1 - this.v.y) / 2) * innerHeight, this.v.z < 1]; }
   frame(dt: number, show: boolean, hints: boolean) {
+    if (this.press > 0 && (this.press -= dt) <= 0) this.through(this.pressR);
     const g = this.g, p = g.pb; if (this.fresh > 0 && (this.fresh -= dt) <= 0 && g.story.open && hints) this.$.tag.classList.remove('fresh'); if (!g.story.open && !this.$.tag.classList.contains('fresh')) this.$.tag.classList.add('fresh');
     for (const [k, v] of this.pops) if ((v.t -= dt) < 0) { v.e.classList.add('out'); const e = v.e; setTimeout(() => e.remove(), 260); this.pops.delete(k); }
     // thread left in the thimble, as a ring round the hoop

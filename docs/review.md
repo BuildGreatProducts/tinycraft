@@ -49,3 +49,27 @@ Written before the rebuild, by looking at screenshots of every screen and of spe
 4. Light comes with it. Each hit lights the ground, the walls and the people around it.
 5. Size and brightness follow importance. A footstep whispers, the Great Loom roars.
 6. Particles are moved by the graphics card, fade softly where they meet the ground, and sit inside the lens blur.
+
+## What changed
+
+**Interface**
+
+| Was | Is |
+| --- | --- |
+| Four text buttons, always lit | Five small round icons that dim when nothing is happening. The errand tag opens up when there is news and shrinks back to a badge |
+| Separate panels, each an island | One felt book with five tabs: Pack, Map, Stitches, Journal, Settings. Q and R turn the page, and a bar at the foot lists the keys that work there |
+| Brown on brown | Dark felt to hold things, pale linen to read from, gold thread for what is chosen. Text on linen is at least 4.5 to 1 against it, which the first rebuilt version failed and was corrected for |
+| A long list of recipes | Pictures in a grid, dimmed if they cannot be made, a star on the one the errand wants, and a card that says what is missing |
+| A spreadsheet of spells | A ring of five threads. Each spell sits on the line between its two threads |
+| Speech bubbles for everything | A conversation bar with a portrait and replies, captions between black bars for scenes, and bubbles only for passing remarks |
+| "Press E" to be discovered | A label over the thing in front of you, saying what E will do |
+| One strip for all messages | Pick-ups, lessons, warnings, chapters and small stories each have their own place and shape |
+| Keyboard first, touch squeezed in | Touch hints from the first tap, and layouts checked upright and sideways |
+
+**Effects**
+
+Every stitch now has its own silhouette and three beats. Threads are real ribbons that spool out, dip and pull tight. Sigils are sewn onto whatever ground is there. Hits light their surroundings. Particles are moved on the graphics card, fade where they meet the ground and take the lens blur. "Magic and sparks" in the settings turns them down.
+
+**The opening**
+
+One new thing at a time, each taught by doing it and each needed later. Nothing is explained before it is needed, nothing has to be read twice, and there is a way to skip all of it.
