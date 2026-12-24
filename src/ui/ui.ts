@@ -84,7 +84,7 @@ export class UI {
   private pulse(s: string) { const e = this.q(s); e.classList.remove('beat'); void e.offsetWidth; e.classList.add('beat'); }
   private coins() { const n = this.g.realm?.coins ?? 0; for (const b of this.root.querySelectorAll('#purse b,.purse b')) b.textContent = String(n); if (n !== this.purse && this.purse >= 0) this.pulse('#purse'); this.purse = n; }
   private banner(t: string, s: string) { const e = this.$.banner; e.firstElementChild!.textContent = t; e.lastElementChild!.textContent = s; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); this.bannerT = 4.2; }
-  private learn(t: string, s: string) { const e = this.$.learn; e.firstElementChild!.textContent = t; e.lastElementChild!.textContent = s; e.classList.add('on'); this.learnT = 6.5; }
+  private learn(t: string, s: string) { const e = this.$.learn; this.bannerT = 0; this.$.banner.classList.remove('on'); e.firstElementChild!.textContent = t; e.lastElementChild!.textContent = s; e.classList.add('on'); this.learnT = 6.5; }
   private book() {
     const M = this.g.magic, dot = (i: number) => `<i style="background:${THREADS[i].css}"></i>`; this.q('#threads').innerHTML = THREADS.map((t, i) => `<div class="${M.lv[i] ? '' : 'no'}">${SPOOL(t.css)}<strong>${t.name}${M.lv[i] > 1 ? ' ' + 'I'.repeat(M.lv[i]) : ''}</strong><small>${M.lv[i] ? t.blurb : 'Not found yet'}</small></div>`).join('');
     this.q('#stitches').innerHTML = STITCHES.map((s, i) => `<button data-st="${i}" class="${M.has(s) ? '' : 'no'}"><span class="d">${dot(s.a)}${dot(s.b)}</span><strong>${s.name}</strong><small>${s.what}</small><em>${THREADS[s.a].name} + ${THREADS[s.b].name}${this.touchy ? '' : ` (${THREADS[s.a].key} ${THREADS[s.b].key} G)`}</em></button>`).join('');

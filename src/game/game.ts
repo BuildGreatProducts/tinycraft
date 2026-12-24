@@ -245,10 +245,13 @@ export class Game {
     this.drops = this.drops.filter((d) => !d.dead);
   }
   private wasRide = 0;
+  /** height above whatever is below, when flying */
+  private alt = 0;
   private camera(dt: number) {
     const p = this.pb, c = this.cam; let pitch: number, view: number, yaw: number;
     if (this.mode === 'title') { const home = placeAt(this.pb.x, this.pb.z), at = !home || home.kind === 'home' ? (home ? [38, 25.5, 39] : [p.x, p.y + 2, p.z]) : [home.x - 4, home.lvl + 5, home.z - 4]; this.titleT += dt; yaw = Math.PI / 4 + Math.sin(this.titleT * 0.045) * 0.42; view = 62; pitch = 0.55; this.yaw = this.yawT = yaw; this.view = view; { const a = c.aspect > 1 ? 10 : 0; this.focus.set(at[0] - Math.sin(yaw) * a, at[1], at[2] + Math.cos(yaw) * a); } }
     else { this.yaw += (this.yawT - this.yaw) * damp(9, dt); const rv = this.photo ? 0 : this.travel.view, vt = rv ? (rv * this.viewT) / 25 : this.viewT; this.view += (Math.min(this.travel.flying || this.travel.ride?.kind === 'balloon' ? 74 : 60, vt) - this.view) * damp(rv || this.wasRide > this.now ? 1.6 : 8, dt); if (rv) this.wasRide = this.now + 2; yaw = this.yaw; view = this.view; pitch = this.pitch; const k = damp(6.5, dt); const ld = this.travel.flying ? 0.55 : this.travel.ride ? 0.3 : 0.16; this.focus.x += (p.x + p.vx * ld - this.focus.x) * k; this.focus.z += (p.z + p.vz * ld - this.focus.z) * k; this.focus.y += (p.vis + 0.9 - this.focus.y) * damp(4.5, dt); }
+    { const T = this.travel, up = T.flying || T.ride?.kind === 'balloon' ? clamp(p.vis - Math.max(19, this.w.top(Math.floor(p.x), Math.floor(p.z)) + 1), 0, 50) : 0; this.alt += (up - this.alt) * damp(2, dt); }
     this.shake = Math.max(0, this.shake - dt); const sh = this.shake * 0.22, dist = view / 2 / Math.tan((c.fov * Math.PI) / 360); const f = this.focus, ox = Math.sin(this.now * 61) * sh, oy = Math.cos(this.now * 53) * sh; const off = view * 0.02;
     c.position.set(f.x + Math.cos(yaw) * Math.cos(pitch) * dist + ox, f.y + off + Math.sin(pitch) * dist + oy, f.z + Math.sin(yaw) * Math.cos(pitch) * dist); c.lookAt(f.x + ox, f.y + off + oy, f.z); c.updateMatrixWorld(true); audio.listener = f; audio.right = [Math.sin(yaw), -Math.cos(yaw)];
     // look-through when something stands between lens and player
@@ -266,7 +269,7 @@ export class Game {
   }
   growTree(x: number, y: number, z: number) { const ht = 3 + ((Math.random() * 3) | 0), id = Math.random() < 0.3 ? B.LEAFGOLD : B.LEAF; for (let i = 0; i < ht; i++) this.w.set(x, y + i, z, B.LOG); for (let j = -2; j <= 2; j++) for (let k = -2; k <= 2; k++) for (let q = -2; q <= 2; q++) if (q * q + k * k + j * j * 1.3 < 5.6 + Math.random() && !this.w.get(x + q, y + ht + j, z + k)) this.w.set(x + q, y + ht + j, z + k, id); audio.place('leaf', { x, y, z }); for (let i = 0; i < 12; i++) this.puffs.spark(x + 0.5, y + 1 + Math.random() * 3, z + 0.5, [0.9, 1.4, 0.5], 2, 1, 0.05); }
   render() {
-    const p = this.pipe; p.exposure = skyState.exp * (1 + this.cave * 0.25); p.warmth = skyState.warm; const f = this.focus.clone(); if (this.mode === 'title') p.span = 74; else p.span = clamp(this.view * 2.1, 44, 130); { const w = this.mode === 'title' || this.photo ? 0 : smooth(30, 62, this.view); p.aperture = lerp(1, 0.42, w); p.tilt = lerp(1, 0.8, w); U.uClear.value = w * 0.55; } p.render(this.scene, this.cam, f);
+    const p = this.pipe; p.exposure = skyState.exp * (1 + this.cave * 0.25); p.warmth = skyState.warm; const f = this.focus.clone(); if (this.mode === 'title') p.span = 74; else p.span = clamp(this.view * 2.1, 44, 130); { const w = this.mode === 'title' || this.photo ? 0 : smooth(30, 62, this.view); p.aperture = lerp(1, 0.42, w); p.tilt = lerp(1, 0.8, w); U.uClear.value = Math.max(w * 0.55, smooth(4, 28, this.alt) * 0.72); p.band = 0.046 + (this.alt * 0.95) / Math.sin(this.pitch) / (this.view / 2 / Math.tan((this.cam.fov * Math.PI) / 360)); } p.render(this.scene, this.cam, f);
   }
 }
 export { QUALITY, TOOLS, THREADS };

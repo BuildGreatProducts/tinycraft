@@ -340,7 +340,8 @@ function sandness(w: Grid, y: number, wx: number, wz: number) {
   const q = (t(0, 0) * (1 - u) + t(1, 0) * u) * (1 - v) + (t(0, 1) * (1 - u) + t(1, 1) * u) * v;
   return q <= 0 ? 0 : clamp((q + (noise2(wx * 2.4, wz * 2.4, 60) - 0.5) * 0.9 - 0.5) * 2.6 + 0.5);
 }
-const sandColor = (a: number, b: number): RGB => mulc(mixc(P.sand[1], P.sand[2], noise2(a * 1.6, b * 1.6 + a, 54)), 0.88 + noise2(a * 5, b * 5, 61) * 0.16);
+/** wind-blown: ripples that wander, and fade out in patches */
+const sandColor = (a: number, b: number): RGB => { const rip = Math.sin((a * 0.9 + b * 1.5 + noise2(a * 0.35, b * 0.35, 63) * 5) * 3.7), k = clamp(noise2(a * 0.13, b * 0.13, 64) * 2.4 - 0.6); return mulc(mixc(P.sand[1], P.sand[2], noise2(a * 0.7, b * 0.7 + a * 0.3, 54)), 0.86 + noise2(a * 5, b * 5, 61) * 0.14 + rip * 0.1 * k); };
 const groundColor0 = (w: Grid, y: number) => (a: number, b: number): RGB => mixc(mulc(grassColor(a, b), 0.8 + 0.12 * noise2(a * 6, b * 6, 59)), pathColor(a, b), pathness(w, y, a, b));
 export function softTop(g: Geo, w: Grid, x: number, y: number, z: number, N: number, drop: number, colf: (wx: number, wz: number) => RGB, edgeDrop = 0.07) {
   const nb = (i: number, j: number) => { const b = w.get(x + i, y, z + j); return OPAQUE[b] || b === B.STEPS; };
@@ -594,12 +595,15 @@ export function frond(g: Geo, x: number, y: number, z: number, a: number, len: n
 
 /* ------------------------------------------------------------------ roof */
 const roofish = (b: number) => b === B.TILE || OPAQUE[b] === 1;
+/** a roof tile joins its neighbour only when both are pitched the same way, so dormers and wings cut cleanly into the slope */
+let PITCH = 0;
+const joins = (w: Grid, x: number, y: number, z: number) => { const b = w.get(x, y, z); return b === B.TILE ? ((w.getMeta(x, y, z) >> 3) & 3) === PITCH : OPAQUE[b] === 1; };
 /** Inset of a roof cell on one side at its bottom and top (0 = full, 1 = other side). */
 function roofSide(w: Grid, x: number, y: number, z: number, dx: number, dz: number): [number, number] {
-  if (roofish(w.get(x + dx, y, z + dz))) return [0, 0];
+  if (joins(w, x + dx, y, z + dz)) return [0, 0];
   let y0 = y, y1 = y;
-  while (w.get(x, y0 - 1, z) === B.TILE && !roofish(w.get(x + dx, y0 - 1, z + dz))) y0--;
-  while (w.get(x, y1 + 1, z) === B.TILE && !roofish(w.get(x + dx, y1 + 1, z + dz))) y1++;
+  while (w.get(x, y0 - 1, z) === B.TILE && !joins(w, x + dx, y0 - 1, z + dz)) y0--;
+  while (w.get(x, y1 + 1, z) === B.TILE && !joins(w, x + dx, y1 + 1, z + dz)) y1++;
   const n = y1 + 1 - y0;
   return [(y - y0) / n, (y + 1 - y0) / n];
 }
@@ -607,15 +611,15 @@ const TILES = () => [P.tile, P.tileTeal, P.tileThatch, P.tileSlate, P.tileViolet
 export const tones = (i: number) => TILES()[i & 7];
 let TP: RGB[] = [];
 function roofCell(g: Geo, w: Grid, x: number, y: number, z: number) {
-  const meta = w.getMeta(x, y, z), gab = (meta >> 3) & 3; TP = tones(meta);
+  const meta = w.getMeta(x, y, z), gab = (meta >> 3) & 3; TP = tones(meta); PITCH = gab;
   const s = [roofSide(w, x, y, z, 1, 0), roofSide(w, x, y, z, -1, 0), roofSide(w, x, y, z, 0, 1), roofSide(w, x, y, z, 0, -1)];
-  const open = [0, 1, 2, 3].map((i) => !roofish(w.get(x + [1, -1, 0, 0][i], y, z + [0, 0, 1, -1][i])));
+  const open = [0, 1, 2, 3].map((i) => !joins(w, x + [1, -1, 0, 0][i], y, z + [0, 0, 1, -1][i]));
   if (open[0] && open[1]) { s[0] = [s[0][0] / 2, s[0][1] / 2]; s[1] = [s[1][0] / 2, s[1][1] / 2]; }
   if (open[2] && open[3]) { s[2] = [s[2][0] / 2, s[2][1] / 2]; s[3] = [s[3][0] / 2, s[3][1] / 2]; }
   if (gab & 1) s[2] = s[3] = [0, 0]; if (gab & 2) s[0] = s[1] = [0, 0];
   const lo = [x + s[1][0], x + 1 - s[0][0], z + s[3][0], z + 1 - s[2][0]], hi = [x + s[1][1], x + 1 - s[0][1], z + s[3][1], z + 1 - s[2][1]];
   const eave = !roofish(w.get(x, y - 1, z)) || [0, 1, 2, 3].some((i) => open[i] && s[i][0] === 0);
-  const y0 = y, y1 = y + 1, topOpen = !roofish(w.get(x, y + 1, z));
+  const y0 = y, y1 = y + 1, topOpen = !joins(w, x, y + 1, z), capped = roofish(w.get(x, y + 1, z));
   R.seed(x, y, z, 220);
   const corners = (q: number[], yy: number) => [[q[0], yy, q[2]], [q[1], yy, q[2]], [q[1], yy, q[3]], [q[0], yy, q[3]]];
   const L = corners(lo, y0), H = corners(hi, y1);
@@ -638,7 +642,7 @@ function roofCell(g: Geo, w: Grid, x: number, y: number, z: number) {
       const ridgeX = wx > 0.02, ridgeZ = wz > 0.02, cx = (hi[0] + hi[1]) / 2, cz = (hi[2] + hi[3]) / 2;
       g.pen(K.TILE, 0.3);
       if (ridgeX || ridgeZ) { const n = 3; for (let i = 0; i < n; i++) { const t = (i + 0.5) / n - 0.5; g.box(cx + (ridgeX ? t : 0), y1 + 0.02, cz + (ridgeZ ? t : 0), ridgeX ? 0.17 : 0.1, 0.075, ridgeZ ? 0.17 : 0.1, 0.05, vary(R.pick(TP), R, 0.12), 0.92); } }
-      if (px && pz) finial(g, cx, y1 - 0.05, cz, 1);
+      if (capped) { /* a dormer sits here */ } else if (px && pz) finial(g, cx, y1 - 0.05, cz, 1);
       else {
         // ridge ends get small finials
         const l = roofish(w.get(x - 1, y, z)), r = roofish(w.get(x + 1, y, z)), b = roofish(w.get(x, y, z - 1)), f = roofish(w.get(x, y, z + 1));

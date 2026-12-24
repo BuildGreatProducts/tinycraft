@@ -27,7 +27,7 @@ export class Pipeline {
   staticDirty = true; /** new ground arrived: refresh shadows soon, but not every frame */ staticSoon = false; private lastStatic = -9; private lastSun = new THREE.Vector3(); private lastFocus = new THREE.Vector3(1e9, 0, 0);
   span = 62;
   // look controls
-  aperture = 1; tilt = 1; focusY = 0.5; bloomK = 1; vignette = 1; exposure = 1; warmth = 0; fade = 0; sat = 1;
+  aperture = 1; tilt = 1; focusY = 0.5; /** how far behind the subject things stay sharp, as a share of its distance */ band = 0.046; bloomK = 1; vignette = 1; exposure = 1; warmth = 0; fade = 0; sat = 1;
 
   mAO: THREE.ShaderMaterial; mBlur: THREE.ShaderMaterial; mPre: THREE.ShaderMaterial; mDof: THREE.ShaderMaterial; mComp: THREE.ShaderMaterial; mDown: THREE.ShaderMaterial; mUp: THREE.ShaderMaterial; mFinal: THREE.ShaderMaterial; mAA: THREE.ShaderMaterial; mShaft: THREE.ShaderMaterial;
 
@@ -49,9 +49,9 @@ export class Pipeline {
       }`, { tD: { value: null }, uPx: { value: new THREE.Vector2() }, uTan: { value: new THREE.Vector2() }, uTime: U.uTime, ...cam });
     this.mBlur = pass(/* glsl */ `${LIN} uniform sampler2D tA,tD; uniform vec2 uPx;
       void main(){ float z=lin(texture2D(tD,vUv).x), s=0.0, w=0.0; for(int y=-2;y<=2;y++) for(int x=-2;x<=2;x++){ vec2 u=vUv+vec2(x,y)*uPx; float k=max(0.0,1.0-abs(lin(texture2D(tD,u).x)-z)*2.2)+0.001; s+=texture2D(tA,u).x*k; w+=k; } gl_FragColor=vec4(s/w); }`, { tA: { value: null }, tD: { value: null }, uPx: { value: new THREE.Vector2() }, ...cam });
-    const COC = /* glsl */ `uniform float uFocus, uAper, uTilt, uFocusY; 
-      float coc(vec2 uv, float z){ float d=(z-uFocus)/uFocus; float s=sign(d); float a=max(0.0,abs(d)-0.046)*5.0; float t=(uv.y-uFocusY); float tl=max(0.0,abs(t)-0.17)*1.0*uTilt; tl*=mix(1.0,0.35,smoothstep(0.09,0.0,abs(d))); return clamp(s*(a*uAper)+sign(t)*tl*uAper*0.9*step(0.001,abs(t)),-1.0,1.0); }`;
-    const foc = { uFocus: { value: 60 }, uAper: { value: 1 }, uTilt: { value: 1 }, uFocusY: { value: 0.5 } };
+    const COC = /* glsl */ `uniform float uFocus, uAper, uTilt, uFocusY, uBand; 
+      float coc(vec2 uv, float z){ float d=(z-uFocus)/uFocus; float s=sign(d); float a=max(0.0,abs(d)-(d>0.0?uBand:0.046))*5.0; float t=(uv.y-uFocusY); float tl=max(0.0,abs(t)-0.17)*1.0*uTilt; tl*=mix(1.0,0.35,smoothstep(0.09,0.0,abs(d))); return clamp(s*(a*uAper)+sign(t)*tl*uAper*0.9*step(0.001,abs(t)),-1.0,1.0); }`;
+    const foc = { uFocus: { value: 60 }, uAper: { value: 1 }, uTilt: { value: 1 }, uFocusY: { value: 0.5 }, uBand: { value: 0.046 } };
     this.mPre = pass(/* glsl */ `${LIN} ${COC} uniform sampler2D tC,tD,tAO,tSh; uniform vec2 uPx; uniform float uAOk;
       void main(){ vec3 c=vec3(0.0); float w=0.0, m=0.0, zz=0.0; for(int i=0;i<4;i++){ vec2 u=vUv+(vec2(i&1,i>>1)-0.5)*uPx; vec3 s=min(texture2D(tC,u).rgb,vec3(40.0)); float z=lin(texture2D(tD,u).x), k=coc(u,z); float q=1.0/(1.0+max(s.r,max(s.g,s.b))*0.12); c+=s*q; w+=q; if(abs(k)>abs(m)||i==0) m=k; zz+=z; }
         float ao=mix(1.0,texture2D(tAO,vUv).x,uAOk); c=c/w; float l=dot(c,vec3(0.3,0.5,0.2)); ao=mix(ao,1.0,smoothstep(1.5,5.0,l)); c*=mix(vec3(ao),vec3(1.0),0.0); gl_FragColor=vec4(c+texture2D(tSh,vUv).rgb,m); }`, { tC: { value: null }, tD: { value: null }, tAO: { value: null }, tSh: { value: null }, uPx: { value: new THREE.Vector2() }, uAOk: { value: 1 }, ...cam, ...foc });
@@ -141,7 +141,7 @@ export class Pipeline {
     r.setRenderTarget(this.shaft); r.setClearColor(0, 1); r.clear(true, false, false);
     if (q.shafts) { const u = this.mShaft.uniforms; u.tD.value = D; u.uInv.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse); u.uCam.value.copy(cam.position); this.blit(this.mShaft, this.shaft); }
     const max = this.h * 0.0105;
-    for (const m of [this.mPre, this.mComp]) { const u = m.uniforms; u.uFocus.value = fd; u.uAper.value = this.aperture; u.uTilt.value = this.tilt; u.uFocusY.value = this.focusY; u.tC.value = this.scene.texture; u.tD.value = D; u.tAO.value = this.aoB.texture; u.tSh.value = this.shaft.texture; u.uAOk.value = aok; }
+    for (const m of [this.mPre, this.mComp]) { const u = m.uniforms; u.uFocus.value = fd; u.uAper.value = this.aperture; u.uTilt.value = this.tilt; u.uFocusY.value = this.focusY; u.uBand.value = this.band; u.tC.value = this.scene.texture; u.tD.value = D; u.tAO.value = this.aoB.texture; u.tSh.value = this.shaft.texture; u.uAOk.value = aok; }
     this.mPre.uniforms.uPx.value.set(1 / this.w, 1 / this.h); this.blit(this.mPre, this.half);
     this.mDof.uniforms.tC.value = this.half.texture; this.mDof.uniforms.uPx.value.set(1 / hw, 1 / hh); this.mDof.uniforms.uMax.value = max; this.blit(this.mDof, this.dof);
     this.mComp.uniforms.tB.value = this.dof.texture; this.mComp.uniforms.uPxB.value.set(1.1 / hw, 1.1 / hh); this.mComp.uniforms.uMax.value = max; this.blit(this.mComp, this.comp);
