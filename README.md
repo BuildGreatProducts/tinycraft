@@ -1,6 +1,6 @@
 # tinycraft
 
-**Thimblekeep** is a small voxel world you look down on, like a model on a desk. Walk a tiny figure around a castle on a cliff, dig, craft, build, keep the night creatures away with lanterns, and relight the beacon on the tall tower.
+**Thimblekeep** is a small voxel world you look down on, like a model on a desk, that turns out to be very large. Start on a castle rock with a thimble that remembers how to weave. Dig, craft and build; then cross the viaduct, borrow a horse, befriend a dragon, and learn the five threads of an old magic that is stitched through the whole realm.
 
 It is an original game in the dig, craft and build genre. The name, characters, blocks, creatures, sounds and music are its own.
 
@@ -14,36 +14,58 @@ npm run build    # writes one self-contained dist/index.html
 
 `dist/index.html` has everything inside it, including fonts, so it can be hosted anywhere as a single file.
 
+## The realm
+
+About 1,650 by 1,900 blocks of land and mist, built around you as you go. Everything can be dug and built on, and your changes are kept.
+
+- **Six lands**: Middlemark's meadows, the Hushwood, the snowy Hoarfells, the Saffron Reach, glowing Moonfen, and Tarnwater, where it is always spring. Small islands lie in the mist between them.
+- **Eleven towns and cities** besides home, each with its own houses, people, shop and sayings. Roads and rivers join them.
+- **Wild places**: the Hollow Elder, Lantern Rock, Dragon's Cradle and others.
+- **Ways to travel**: horses from any stable, a dragon who likes emberstone, skiffs that sail the mist, balloons, slow mossbacks, and needle's eyes, which join every town you have visited.
+- **A map** that fills in as you explore. Click it to pin a place and the compass follows.
+
+## The magic
+
+Seams of light run across the land. Spools in the great places teach five threads: Ember, Dew, Gale, Root and Moon. Lay any two on the needle and weave. That makes fifteen stitches, from a bolt of fire to a bridge of vines, and each does something useful to the world: Spring ripens barley, Kiln turns sand to glass, Frostwalk lets you walk on open air. Threads grow stronger as you find more shrines, and standing on a seam refills the needle quickly.
+
+Twenty-two errands lead through all of it, but nothing has to be done in order.
+
 ## Controls
 
 | Keyboard and mouse | Touch | Does |
 | --- | --- | --- |
-| WASD or arrows, Shift to run | Round stick | Walk |
-| Space | Hop | Jump, or swim up |
-| Hold left mouse | Press and hold | Dig. Click people to talk |
+| WASD or arrows, Shift to run | Round stick | Walk, ride, fly |
+| Space | Hop, or Rise on a dragon | Jump, swim up, fly up |
+| Shift, on a dragon | Sink | Fly down |
+| Hold left mouse | Press and hold | Dig. Click people and animals |
 | Right mouse or F | Switch Dig to Build, then tap | Place what you hold, or eat it |
 | 1 to 9, Shift + wheel | Tap the belt | Choose an item |
+| T | Ride, Off | Get on, get off, or whistle for your mount |
+| Y | Whistle | Whistle for your dragon |
+| Z X C V B, then G | Tap two spools, then Weave | Cast a stitch |
+| K | Stitch book | See every stitch you know |
+| M | Map | Open the map |
 | E or Tab | Pack | Pack and crafting |
 | Q, R, or middle drag | Turn, or drag two fingers | Turn the view |
 | Wheel | Pinch | Lean in or out |
 | P | Photo | Photo mode |
-| M, H, Esc | Menu | Mute, controls, menu |
+| N, H, Esc | Menu | Sound on or off, controls, menu |
 
 The world saves itself in the browser. Menu > Start over clears it.
 
 ## How it is made
 
-TypeScript, three.js and Vite. There are no image, model or sound files: everything is generated when the game starts.
+TypeScript, three.js and Vite. There are no image, model or sound files: everything is generated when the game starts, or by background workers as you travel.
 
 | Folder | What is in it |
 | --- | --- |
-| `src/world` | Block types, the island and castle generator, light volumes |
-| `src/mesh` | Turns blocks into detailed geometry: single bricks, roof tiles, leaves, grass |
+| `src/world` | The atlas of lands and places, terrain, town and castle builders, light volumes, and streaming |
+| `src/mesh` | Turns blocks into detailed geometry: single bricks, roof tiles, leaves, grass. Also the far view |
 | `src/render` | Materials, sky, and the image pipeline: ambient occlusion, tilt-shift blur, bloom, film grade |
-| `src/entities` | The figures, animals and gloams, and their physics |
-| `src/game` | The game itself: digging, building, crafting, water, errands, saving |
+| `src/entities` | The figures, animals, dragon and boats, and their physics |
+| `src/game` | The game itself: digging, building, crafting, travel, magic, towns, errands, saving |
 | `src/audio` | Every sound effect and the music box, synthesised with Web Audio |
-| `src/ui` | Belt, pack, menu, photo mode, touch controls |
+| `src/ui` | Belt, pack, map, stitch book, shop, menu, photo mode, touch controls |
 
 On the Auto setting, detail drops by itself if frames take too long.
 
@@ -55,6 +77,8 @@ These play the real game in headless Chromium and need Playwright installed glob
 export NODE_PATH=$(npm root -g)
 node tools/play.cjs tests/play-a.cjs out          # first steps, crafting, building, saving
 node tools/play.cjs tests/play-b.cjs out          # caves, night, water, the ending
+node tools/play.cjs tests/play-c.cjs out          # riding, gates, shops, old and new saves, all fifteen stitches
+PART=horse,gate node tools/play.cjs tests/play-c.cjs out  # or only some parts of it
 node tools/play.cjs tests/audio.cjs out           # every sound plays, none clip
 TOUCH=1 node tools/play.cjs tests/play-touch.cjs out 390 844
 npm run build && node tests/hosted.cjs out        # the built file, in a sandboxed frame

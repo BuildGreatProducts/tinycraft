@@ -1,4 +1,4 @@
-// Plays with fingers only: run with TOUCH=1 at a phone size, e.g. `TOUCH=1 node tools/play.cjs tests/play-touch.cjs out 390 844`.
+// Plays with fingers only: run with TOUCH=1 at a phone size, e.g. `TOUCH=1 node tools/play.cjs tests/play-touch.cjs out 390 844`, or 844 390 for a phone on its side.
 module.exports = async ({ page, run, shot, sim }) => {
   let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? 'ok  ' : 'FAIL', n, x); };
   const box = (q) => page.locator(q).boundingBox(), inside = (b, W, H) => b && b.width > 0 && b.x >= -1 && b.y >= -1 && b.x + b.width <= W + 1 && b.y + b.height <= H + 1, hit = (a, b) => a && b && a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
@@ -20,5 +20,10 @@ module.exports = async ({ page, run, shot, sim }) => {
   ok('hints speak of fingers, not keys', !/WASD|click|Press E/.test(await page.textContent('#tag')), await page.textContent('#tag p'));
   const fits = async (w, q) => { await run((w) => UIX.show(w), w); await run(() => document.getAnimations().forEach((a) => { if (isFinite(a.effect.getComputedTiming().endTime)) a.finish(); })); const b = await box(q); ok(`${w} panel is no wider than the screen`, b.x >= 0 && b.x + b.width <= W, JSON.stringify(b)); await shot(w); };
   await sim(1); await shot('play'); await fits('pack', '#pack'); await fits('menu', '.shade:not([hidden]) .sheet'); await fits('help', '.shade:not([hidden]) .sheet');
+  // knowing magic and riding a dragon is when the most is on screen at once
+  await run(() => { UIX.close(); G.magic.lv = [1, 1, 1, 1, 1]; UIX.needle(); const p = G.pb, b = G.life.add('dragon', p.x, p.y, p.z, 0, -1); b.tame = true; G.travel.own.dragon = 0; G.travel.mount(b); G.travel.flying = true; document.getElementById('toasts').style.display = ''; document.getElementById('toasts').textContent = ''; UIX.toast('Your thread has run out. It winds back by itself, faster beside a seam'); step(0.4, false); });
+  const need = await box('#needle'), stick2 = await box('#stick'), toast = await box('#toasts'), belt2 = await box('#candles'), vis = []; for (const e of await page.locator('#pads button:visible').all()) vis.push([await e.textContent(), await e.boundingBox()]);
+  ok('a dragon offers Rise, Sink and Off', ['Rise', 'Sink', 'Off'].every((n) => vis.some((v) => v[0] === n)), vis.map((v) => v[0]).join(' ')); ok('needle fits the screen', inside(need, W, H), JSON.stringify(need)); ok('needle clear of stick, pads and candles', !hit(need, stick2) && !hit(need, belt2) && !vis.some((v) => hit(need, v[1]))); ok('buttons stay on screen', vis.every((v) => inside(v[1], W, H))); ok('messages clear of needle, buttons and errand', !hit(toast, need) && !hit(toast, tag) && !vis.some((v) => hit(toast, v[1])), JSON.stringify(toast)); ok('stick clear of the buttons', !vis.some((v) => hit(stick2, v[1])));
+  await page.tap('#spools [data-th="2"]'); await page.tap('#spools [data-th="2"]'); await sim(0.1); ok('tapping two spools readies a stitch', (await page.textContent('#stitch')).includes('Gust'), await page.textContent('#stitch')); await shot('dragon');
   if (bad) throw new Error(bad + ' touch checks failed');
 };
