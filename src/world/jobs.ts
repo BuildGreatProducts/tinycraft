@@ -11,7 +11,7 @@ import { mapPixels } from './chart';
 /** Everything heavy, written so it can run on any thread. */
 export type Job =
   | { t: 'gen'; n: number; tx: number; tz: number }
-  | { t: 'chunk'; n: number; cx: number; cz: number; w: number; m: number; id: Uint8Array; meta: Uint8Array; detail: number; geo: boolean }
+  | { t: 'chunk'; n: number; cx: number; cz: number; w: number; m: number; id: Uint8Array; meta: Uint8Array; detail: number; lo: boolean; geo: boolean }
   | { t: 'far'; n: number; fx: number; fz: number; edits: [number, number, number, number][] }
   | { t: 'map'; n: number; mx: number; mz: number };
 export type Done =
@@ -26,7 +26,7 @@ export function run(j: Job): Done {
     case 'gen': { const t = tileAt(j.tx, j.tz); return { t: 'gen', n: j.n, id: t.id.slice(), meta: t.meta.slice(), ents: t.ents }; }
     case 'chunk': {
       const b = new Box(j.cx * 8 - j.m, j.cz * 8 - j.m, j.w, j.w, j.id, j.meta), l = lightChunk(b, j.cx * 8, j.cz * 8), out: Done = { t: 'chunk', n: j.n, ...l }; if (!j.geo) return out;
-      DETAIL.k = j.detail; g.reset(); let wet = false; for (let y = 0; y < H; y++) for (let z = 0; z < 8; z++) for (let x = 0; x < 8; x++) { const i = (y * j.w + z + j.m) * j.w + x + j.m, q = j.id[i]; if (!q) continue; if (q === B.WATER) { wet = true; continue; } emitBlock(g, b, j.cx * 8 + x, y, j.cz * 8 + z, q, j.meta[i]); }
+      DETAIL.k = j.lo ? Math.min(0.5, j.detail) : j.detail; DETAIL.lo = j.lo; g.reset(); let wet = false; for (let y = 0; y < H; y++) for (let z = 0; z < 8; z++) for (let x = 0; x < 8; x++) { const i = (y * j.w + z + j.m) * j.w + x + j.m, q = j.id[i]; if (!q) continue; if (q === B.WATER) { wet = true; continue; } emitBlock(g, b, j.cx * 8 + x, y, j.cz * 8 + z, q, j.meta[i]); }
       out.geo = g.data(); out.water = wet ? buildWater(b, j.cx, j.cz) : null; return out;
     }
     case 'far': {

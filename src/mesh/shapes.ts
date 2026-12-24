@@ -2,7 +2,7 @@ import { B, OPAQUE, PLASTER_TINT, SOLID, STONE_TINT, isBrick, isLeaf, isRocky } 
 import { Rng, clamp, h01, hash3, noise2, vnoise3 } from '../core/rng';
 import { DIRS, Frame, Geo, K, Mat, RGB, at, frame, hex, mixc, mulc } from './geo';
 
-import { THREAD, berth, capFace, chest, dome, frost, iceFace, lily, reeds, rune, seam, sign, snowFace, snowTop, spike, spire, spool, stalk, statue, veil, vineBridge } from './wonders';
+import { THREAD, berth, capFace, chest, dome, egg, frost, iceFace, lily, reeds, rune, seam, sign, snowFace, snowTop, spike, spire, spool, stalk, statue, veil, vineBridge } from './wonders';
 import type { Grid } from '../world/world';
 
 /* ------------------------------------------------------------------ palette */
@@ -39,7 +39,8 @@ export const P = {
   straw: [hex(0xd9b45a), hex(0xc79e46), hex(0xe6c673)] as RGB[],
 };
 /** density of grass and leaves, lowered on slower machines */
-export const DETAIL = { k: 1 };
+/** k thins grass and leaves; lo drops the bevels, for pieces far enough away to be out of focus */
+export const DETAIL = { k: 1, lo: false };
 export const R = new Rng(), R2 = new Rng();
 export const vary = (c: RGB, r: Rng, a = 0.08): RGB => { const k = 1 + r.j(a), h = r.j(a * 0.35); return [c[0] * k + h, c[1] * k, c[2] * k - h]; };
 
@@ -51,6 +52,7 @@ export function mossAt(x: number, y: number, z: number) {
 /* ------------------------------------------------------------------ primitives */
 /** Rounded pillow stone sitting on a face. Smooth-shaded, 10 tris / 8 verts. */
 export function pillow(g: Geo, f: Frame, u0: number, u1: number, v0: number, v1: number, d: number, b: number, c: RGB, edge = 0.6, base = 0) {
+  if (DETAIL.lo) { plate(g, f, u0, u1, v0, v1, d, c, (0.95 + edge) / 2, 1.04); return; }
   b = Math.min(b, (u1 - u0) * 0.42, (v1 - v0) * 0.42);
   const s = 0.32, { u, v, n } = f;
   const U = [u0, u1, u1, u0], V = [v0, v0, v1, v1], SU = [-1, 1, 1, -1], SV = [-1, -1, 1, 1];
@@ -605,11 +607,12 @@ const TILES = () => [P.tile, P.tileTeal, P.tileThatch, P.tileSlate, P.tileViolet
 export const tones = (i: number) => TILES()[i & 7];
 let TP: RGB[] = [];
 function roofCell(g: Geo, w: Grid, x: number, y: number, z: number) {
-  TP = tones(w.getMeta(x, y, z));
+  const meta = w.getMeta(x, y, z), gab = (meta >> 3) & 3; TP = tones(meta);
   const s = [roofSide(w, x, y, z, 1, 0), roofSide(w, x, y, z, -1, 0), roofSide(w, x, y, z, 0, 1), roofSide(w, x, y, z, 0, -1)];
   const open = [0, 1, 2, 3].map((i) => !roofish(w.get(x + [1, -1, 0, 0][i], y, z + [0, 0, 1, -1][i])));
   if (open[0] && open[1]) { s[0] = [s[0][0] / 2, s[0][1] / 2]; s[1] = [s[1][0] / 2, s[1][1] / 2]; }
   if (open[2] && open[3]) { s[2] = [s[2][0] / 2, s[2][1] / 2]; s[3] = [s[3][0] / 2, s[3][1] / 2]; }
+  if (gab & 1) s[2] = s[3] = [0, 0]; if (gab & 2) s[0] = s[1] = [0, 0];
   const lo = [x + s[1][0], x + 1 - s[0][0], z + s[3][0], z + 1 - s[2][0]], hi = [x + s[1][1], x + 1 - s[0][1], z + s[3][1], z + 1 - s[2][1]];
   const eave = !roofish(w.get(x, y - 1, z)) || [0, 1, 2, 3].some((i) => open[i] && s[i][0] === 0);
   const y0 = y, y1 = y + 1, topOpen = !roofish(w.get(x, y + 1, z));
@@ -623,6 +626,7 @@ function roofCell(g: Geo, w: Grid, x: number, y: number, z: number) {
   for (let i = 0; i < 4; i++) {
     if (!open[i]) continue;
     const [a, b] = side[i], A = L[a], Bb = L[b], C = H[b], D = H[a];
+    if (gab & (i > 1 ? 1 : 2)) { gable(g, A, Bb, C, D, i, x, y, z, PLASTER_TINT[meta >> 5] ?? PLASTER_TINT[0]); continue; }
     slopeTiles(g, A, Bb, C, D, x, y, z, i, s[i][0] === 0 && !roofish(w.get(x + [1, -1, 0, 0][i], y - 1, z + [0, 0, 1, -1][i])));
   }
   const wx = hi[1] - hi[0], wz = hi[3] - hi[2];
@@ -643,6 +647,14 @@ function roofCell(g: Geo, w: Grid, x: number, y: number, z: number) {
     }
   }
   void eave;
+}
+/** the plastered end of a pitched roof, with barge boards along the slopes */
+function gable(g: Geo, A: number[], Bb: number[], C: number[], D: number[], side: number, x: number, y: number, z: number, tint: number[]) {
+  R.seed(x, y, z, 225 + side); const nx = side === 0 ? 1 : side === 1 ? -1 : 0, nz = side === 2 ? 1 : side === 3 ? -1 : 0, c0 = vary(P.plaster[0], R, 0.05), c: RGB = [c0[0] * tint[0], c0[1] * tint[1], c0[2] * tint[2]], out = (p: number[], d: number) => [p[0] + nx * d, p[1], p[2] + nz * d]; g.pen(K.SOIL, 0.05);
+  const w0 = Math.hypot(Bb[0] - A[0], Bb[2] - A[2]), w1 = Math.hypot(C[0] - D[0], C[2] - D[2]); if (w1 < 0.02) g.tri(out(A, 0.02), out(Bb, 0.02), out(C, 0.02), c, 0.92, 0.92, 1.02); else g.quad(out(A, 0.02), out(Bb, 0.02), out(C, 0.02), out(D, 0.02), c, 0.92, 0.92, 1.02, 1.02);
+  g.pen(K.WOOD, 0.12); const u = w0 > 0.01 ? [(Bb[0] - A[0]) / w0, (Bb[2] - A[2]) / w0] : [-(D[0] - C[0]), 0]; const beam = (p: number[], q: number[], t: number, d: number, up = false) => { const e = vary(R.pick(P.beam), R, 0.1), ox = up ? 0 : u[0] * t, oz = up ? 0 : u[1] * t, oy = up ? t : 0, a = out([p[0] - ox, p[1] - oy, p[2] - oz], d), b = out([p[0] + ox, p[1] + oy, p[2] + oz], d), cc = out([q[0] + ox, q[1] + oy, q[2] + oz], d), dd = out([q[0] - ox, q[1] - oy, q[2] - oz], d); if (up) { g.quad(a, dd, cc, b, e, 0.8, 0.8, 1.05, 1.05); const b0 = out([p[0], p[1] + oy, p[2]], 0), c1 = out([q[0], q[1] + oy, q[2]], 0); g.quad(b, cc, c1, b0, e, 1.15); } else { g.quad(a, b, cc, dd, e, 0.9, 0.9, 1, 1); if (!DETAIL.lo) { g.quad(out(a, -d), a, dd, out(dd, -d), e, 0.6); g.quad(b, out(b, -d), out(cc, -d), cc, e, 0.6); } } };
+  const sl = Math.hypot(D[0] - A[0], D[2] - A[2]), sr = Math.hypot(C[0] - Bb[0], C[2] - Bb[2]); if (sl > 0.02) beam(A, D, 0.11, 0.16); if (sr > 0.02) beam(Bb, C, 0.11, 0.16);
+  if (w0 > 0.6) beam([A[0], A[1] + 0.07, A[2]], [Bb[0], Bb[1] + 0.07, Bb[2]], 0.07, 0.08, true); if (sl < 0.02 && sr < 0.02 && !DETAIL.lo) { const k = (x + y + z) & 1; beam(k ? A : [A[0] + u[0] * w0, A[1], A[2] + u[1] * w0], k ? C : D, 0.075, 0.07); }
 }
 function finial(g: Geo, x: number, y: number, z: number, s: number) {
   g.pen(K.METAL, 0.6);
@@ -682,6 +694,7 @@ function slopeTiles(g: Geo, A: number[], Bb: number[], C: number[], D: number[],
       };
       const l = uDir > 0 ? ua : ub, rr = uDir > 0 ? ub : ua, tv = [axisX ? uDir : 0, 0, axisX ? 0 : uDir];
       const N = (s: number) => [n[0] + tv[0] * s, n[1], n[2] + tv[2] * s];
+      if (DETAIL.lo) { const p = pt(l, t0 - sag, lift0 + 0.02), q = pt(rr, t0 - sag, lift0 + 0.02), p1 = pt(l, Math.min(t1, 1.06), lift1 + 0.02), q1 = pt(rr, Math.min(t1, 1.06), lift1 + 0.02), nn = N(0), a0 = g.v(p[0], p[1], p[2], nn[0], nn[1], nn[2], c, 1.12), a1 = g.v(q[0], q[1], q[2], nn[0], nn[1], nn[2], c, 1.12), a2 = g.v(q1[0], q1[1], q1[2], nn[0], nn[1], nn[2], c, 0.72), a3 = g.v(p1[0], p1[1], p1[2], nn[0], nn[1], nn[2], c, 0.72); g.q(a0, a1, a2, a3); continue; }
       // three-point barrel cross-section
       const pts = [l, um, rr], hs = [0, 0.035, 0], sN = [-0.75, 0, 0.75];
       const lowT: number[] = [], topT: number[] = [], lowB: number[] = [];
@@ -963,7 +976,7 @@ function emitBlock1(g: Geo, w: Grid, x: number, y: number, z: number, id: number
     case B.POT: return pot(g, x, y, z);
     case B.WATER: case B.CORE: return;
     case B.SEAM: return seam(g, x, y, z, meta); case B.CHEST: return chest(g, x, y, z, meta, M); case B.VEIL: return veil(g, x, y, z, meta); case B.SPOOL: return spool(g, x, y, z, meta); case B.SPIRE: return spire(g, x, y, z, meta); case B.DOME: return dome(g, x, y, z, meta);
-    case B.REED: return reeds(g, w, x, y, z); case B.LILY: return lily(g, x, y, z); case B.SPIKE: return spike(g, w, x, y, z); case B.VINE: return vineBridge(g, w, x, y, z); case B.FROST: return frost(g, x, y, z); case B.SIGN: return sign(g, x, y, z, meta); case B.STATUE: return statue(g, x, y, z, meta); case B.BERTH: return berth(g, x, y, z); case B.STALK: return stalk(g, w, x, y, z);
+    case B.REED: return reeds(g, w, x, y, z); case B.LILY: return lily(g, x, y, z); case B.SPIKE: return spike(g, w, x, y, z); case B.VINE: return vineBridge(g, w, x, y, z); case B.FROST: return frost(g, x, y, z); case B.SIGN: return sign(g, x, y, z, meta); case B.STATUE: return statue(g, x, y, z, meta); case B.BERTH: return berth(g, x, y, z); case B.EGG: return egg(g, x, y, z, meta); case B.STALK: return stalk(g, w, x, y, z);
     case B.RUNE: rune(g, x, y, z, meta); break;
   }
   if (id === B.LOG) return log(g, w, x, y, z, meta);

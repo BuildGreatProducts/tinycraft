@@ -61,7 +61,7 @@ export function vineBridge(g: Geo, w: Grid, x: number, y: number, z: number) {
 export function seam(g: Geo, x: number, y: number, z: number, meta: number) {
   const a = ((meta & 3) / 4) * Math.PI, dx = Math.cos(a), dz = Math.sin(a), cx = x + 0.5, cz = z + 0.5, L = meta & 1 ? 0.62 : 0.46, c = THREAD[0]; const n = 6, seg = 5; g.pen(K.CRYSTAL, 0.4, 1); const rows: number[][] = [];
   for (let j = 0; j <= n; j++) { const t = j / n - 0.5, h = y + 0.03 + bump(cx + dx * t, cz + dz * t) + Math.cos(t * Math.PI) * 0.1, r = 0.062 * Math.sqrt(Math.max(0.05, Math.cos(t * 2.9))), row: number[] = []; for (let i = 0; i < seg; i++) { const q = (i / seg) * 6.283, u = Math.cos(q), v = Math.sin(q); row.push(g.v(cx + dx * t * 2 * L - dz * u * r, h + v * r, cz + dz * t * 2 * L + dx * u * r, -dz * u, v, dx * u, c)); } rows.push(row); }
-  for (let j = 0; j < n; j++) for (let i = 0; i < seg; i++) { const k = (i + 1) % seg; g.q(rows[j][i], rows[j][k], rows[j + 1][k], rows[j + 1][i]); }
+  for (let j = 0; j < n; j++) for (let i = 0; i < seg; i++) { const k = (i + 1) % seg; g.q(rows[j][i], rows[j + 1][i], rows[j + 1][k], rows[j][k]); }
 }
 export function rune(g: Geo, x: number, y: number, z: number, meta: number) {
   R.seed(x, y, z, 96); const c = THREAD[meta % THREAD.length], sets = [[[-0.2, 0.2, 0, 0.75], [0, 0.75, 0.2, 0.2], [-0.12, 0.42, 0.12, 0.42]], [[-0.18, 0.75, 0.18, 0.5], [0.18, 0.5, -0.18, 0.3], [0, 0.15, 0, 0.8]], [[-0.2, 0.7, 0.2, 0.7], [0, 0.7, 0, 0.18], [-0.15, 0.4, 0.15, 0.2]]];
@@ -94,7 +94,7 @@ export function spire(g: Geo, x: number, y: number, z: number, meta: number) {
   g.pen(K.METAL, 0.8); const L = lean(1); g.lathe(cx + L, y + h - 0.12, cz + L * 0.6, [[0.1, 0], [0.07, 0.1], [0.16, 0.24], [0.16, 0.32], [0.05, 0.42], [0.03, 0.85], [0.004, 1.05]], 8, P.brass);
 }
 /** meta: bit 0 blue rather than gold, 1-2 radius, 3 onion shape */
-export const domeSize = (m: number) => ({ r: 1.6 + ((m >> 1) & 3) * 1, onion: (m & 8) !== 0 });
+export const domeSize = (m: number) => ({ r: 1.6 + ((m >> 1) & 3) * 1 + (m & 16 ? 4 : 0), onion: (m & 8) !== 0 });
 export function dome(g: Geo, x: number, y: number, z: number, meta: number) {
   const { r, onion } = domeSize(meta), cx = x + 0.5, cz = z + 0.5, T = tones(meta & 1 ? 7 : 5), seg = 20; R.seed(x, y, z, 100); g.pen(K.METAL, 0.62); const prof: number[][] = [], N = 9, H = onion ? r * 1.75 : r * 1.02;
   for (let i = 0; i <= N; i++) { const t = i / N; prof.push(onion ? [(r + 0.15) * (Math.sin(Math.min(1, t * 1.15 + 0.42) * Math.PI * 0.86 + 0.3) * 1.1 * (1 - t ** 3) + 0.02), t * H] : [(r + 0.15) * Math.cos((t * Math.PI) / 2) + 0.02, Math.sin((t * Math.PI) / 2) * H]); }
@@ -125,6 +125,11 @@ export function statue(g: Geo, x: number, y: number, z: number, meta: number) {
   if (meta === 2) { g.pen(K.STONE, 0.2); g.lathe(cx, y + 1.15, cz, [[0.42, 0, 0.8], [0.3, 2.6, 1], [0.02, 3.1, 1.1]], 4, s, 1, 0.785); g.pen(K.CRYSTAL, 0.6, 1); g.ball(cx, y + 4.45, cz, 0.13, 0.2, 0.13, THREAD[6], 6, 4); return; }
   // the first weaver, needle held high
   g.pen(K.METAL, 0.3); g.lathe(cx, y + 1.15, cz, [[0.42, 0, 0.7], [0.36, 0.3], [0.26, 0.8], [0.27, 1.05], [0.14, 1.2], [0.1, 1.26]], 12, m); g.ball(cx, y + 2.55, cz, 0.17, 0.19, 0.17, m, 10, 8); g.lathe(cx, y + 2.62, cz, [[0.24, 0], [0.16, 0.1], [0.05, 0.36], [0.01, 0.42]], 10, m); for (const u of [-1, 1]) for (let i = 0; i < 5; i++) { const t = i / 4; g.ball(cx + u * (0.24 + t * 0.2), y + 2.18 + (u > 0 ? t * 0.55 : -t * 0.34), cz + 0.05 + t * 0.12, 0.075, 0.075, 0.075, m, 6, 5); } g.pen(K.METAL, 0.9); g.lathe(cx + 0.45, y + 2.1, cz + 0.18, [[0.02, 0], [0.035, 0.7], [0.05, 1.15], [0.01, 1.35]], 7, hex(0xe8c878));
+}
+/** speckled, warm, and taller than you are */
+export function egg(g: Geo, x: number, y: number, z: number, meta: number) {
+  const cx = x + 0.5, cz = z + 0.5, C = [hex(0xc8694a), hex(0x7fb0c8), hex(0x86a05a), hex(0xe0c27a), hex(0x8a72b8)][meta % 5]; R.seed(x, y, z, 105); g.pen(K.CRYSTAL, 0.55, 0.12); const prof: number[][] = [], n = 11; for (let i = 0; i <= n; i++) { const t = i / n, a = t * Math.PI; prof.push([Math.max(0.004, Math.sin(a) * 0.47 * (1 - 0.22 * t)), (1 - Math.cos(a)) * 0.62, 0.62 + t * 0.6]); } g.lathe(cx, y - 0.04, cz, prof, 16, C, 1, R.n());
+  g.pen(K.STONE, 0.3); for (let i = 0; i < 26; i++) { const a = R.n() * 6.283, t = R.r(0.18, 0.86), p = t * Math.PI, q = Math.sin(p) * 0.47 * (1 - 0.22 * t), s = R.r(0.025, 0.07); g.ball(cx + Math.cos(a) * q, y - 0.04 + (1 - Math.cos(p)) * 0.62, cz + Math.sin(a) * q, s, s, s, mulc(C, R.n() < 0.3 ? 1.5 : 0.45), 6, 4); }
 }
 export function berth(g: Geo, x: number, y: number, z: number) {
   const cx = x + 0.5, cz = z + 0.5; R.seed(x, y, z, 104); g.pen(K.WOOD, 0.15); g.lathe(cx, y, cz, [[0.16, 0, 0.7], [0.13, 0.1], [0.12, 1.2], [0.16, 1.26], [0.15, 1.4], [0.04, 1.46]], 9, P.beam[2]); g.pen(K.CLOTH, 0.05); for (let i = 0; i < 4; i++) g.lathe(cx, y + 0.72 + i * 0.075, cz, [[0.13, 0, 0.7], [0.18, 0.035], [0.13, 0.075, 0.8]], 10, hex(0xd8c49a), 1, 0, false); g.sway = 0.3; g.tri([cx + 0.1, y + 1.3, cz], [cx + 0.62, y + 1.18, cz + 0.05], [cx + 0.1, y + 1.02, cz], hex(0x3f78a8)); g.tri([cx + 0.1, y + 1.02, cz], [cx + 0.62, y + 1.18, cz + 0.05], [cx + 0.1, y + 1.3, cz], hex(0x3f78a8)); g.sway = 0;

@@ -6,7 +6,7 @@ export const B = {
   CRAG: 27, FLOWER: 28, MUSHROOM: 29, FERN: 30, WHEAT: 31, WATER: 32, FLAG: 33, BEACON: 34, DEEPROCK: 35,
   BENCH: 36, HAY: 37, SLATE: 38, PINE: 39, BUSH: 40, SPROUT: 41, BOULDER: 42, POT: 43,
   SNOW: 44, ICE: 45, BLOSSOM: 46, SILVERLEAF: 47, GLOWCAP: 48, STALK: 49, SEAM: 50, CHEST: 51, RUNE: 52, VEIL: 53, SPOOL: 54, SPIRE: 55, CORE: 56, DOME: 57,
-  REED: 58, LILY: 59, SPIKE: 60, VINE: 61, FROST: 62, SIGN: 63, STATUE: 64, BERTH: 65,
+  REED: 58, LILY: 59, SPIKE: 60, VINE: 61, FROST: 62, SIGN: 63, STATUE: 64, BERTH: 65, EGG: 66,
 } as const;
 export type BlockId = number;
 
@@ -83,7 +83,7 @@ def(B.BLOSSOM, 'blossom', 'Blossom', { mat: 'leaf', hard: 0.18, opaque: false, a
 def(B.SILVERLEAF, 'silverleaf', 'Silverleaf', { mat: 'leaf', hard: 0.18, opaque: false, albedo: [0.36, 0.36, 0.6] });
 def(B.GLOWCAP, 'glowcap', 'Glowcap', { mat: 'leaf', hard: 0.4, albedo: [0.5, 0.2, 0.24], light: [0.75, 0.5, 0.42, 4], hint: 'Soft, springy and faintly lit from inside' });
 def(B.STALK, 'stalk', 'Glowcap stalk', { opaque: false, mat: 'wood', tool: 'axe', hard: 0.6, albedo: [0.68, 0.6, 0.46] });
-def(B.SEAM, 'seam', 'Seam', { mat: 'crystal', hard: 1e9, opaque: false, solid: false, albedo: [0.4, 0.8, 0.8], drop: undefined, light: [0.35, 0.85, 0.8, 5], hint: 'The stitching that holds the land together' });
+def(B.SEAM, 'seam', 'Seam', { mat: 'crystal', hard: 1e9, opaque: false, solid: false, albedo: [0.4, 0.8, 0.8], drop: undefined, light: [0.16, 0.42, 0.4, 4], hint: 'The stitching that holds the land together' });
 def(B.CHEST, 'chest', 'Keepsake box', { mat: 'wood', hard: 1e9, opaque: false, h: 0.7, albedo: [0.45, 0.25, 0.13], drop: undefined });
 def(B.RUNE, 'rune', 'Runestone', { tool: 'pick', tier: 1, hard: 1.8, albedo: [0.3, 0.29, 0.32], light: [0.4, 0.8, 1, 7], drop: 'rune', hint: 'Still humming' });
 def(B.VEIL, 'veil', "Needle's eye", { mat: 'crystal', hard: 1e9, opaque: false, solid: false, albedo: [0.4, 0.5, 0.9], drop: undefined, light: [0.6, 0.5, 1.2, 8] });
@@ -99,6 +99,7 @@ def(B.FROST, 'frost', 'Frost', { mat: 'glass', hard: 0.15, opaque: false, albedo
 def(B.SIGN, 'sign', 'Signpost', { mat: 'wood', tool: 'axe', hard: 0.5, opaque: false, solid: false, albedo: [0.42, 0.28, 0.16] });
 def(B.STATUE, 'statue', 'Old statue', { hard: 1e9, opaque: false, albedo: [0.45, 0.42, 0.38], drop: undefined });
 def(B.BERTH, 'berth', 'Mooring post', { mat: 'wood', hard: 1e9, opaque: false, solid: false, albedo: [0.4, 0.28, 0.17], drop: undefined });
+def(B.EGG, 'egg', 'Dragon egg', { mat: 'crystal', hard: 1e9, opaque: false, albedo: [0.6, 0.4, 0.3], drop: undefined, light: [0.8, 0.45, 0.2, 4], hint: 'Warm. Better left with its mother' });
 
 export const BLOCKS = defs;
 export const OPAQUE = new Uint8Array(256), SOLID = new Uint8Array(256);

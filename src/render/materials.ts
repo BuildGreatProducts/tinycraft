@@ -4,7 +4,7 @@ import { H, LW } from '../world/world';
 
 const COMMON = /* glsl */ `
 precision highp sampler3D;
-uniform float uTime, uNight, uShadowTexel, uShadowSpan, uFocusDist, uCut, uSoft;
+uniform float uTime, uNight, uShadowTexel, uShadowSpan, uFocusDist, uCut, uSoft, uClear;
 uniform vec3 uSunDir, uSunCol, uSky, uGnd, uFog, uFogLow, uCutPos, uCutDir;
 uniform vec4 uCarry;
 uniform sampler3D uVolA, uVolB;
@@ -37,7 +37,7 @@ float shadow(vec3 wp, vec3 n){
 }
 vec3 fogged(vec3 c, vec3 wp, float vd){
   float lw = max(0.0, 12.5-wp.y+(texture2D(uDetail,wp.xz*0.013+vec2(uTime*0.002,0.0)).g-0.5)*7.0); float low = 1.0-exp(-lw*lw*0.021);
-  float f = 1.0-exp(-max(0.0, vd-uFocusDist+4.0)*0.0085);
+  float f = 1.0-exp(-max(0.0, vd-uFocusDist+4.0)*0.0085*(1.0-uClear));
   c = mix(c, uFog, f*0.85);
   return mix(c, uFogLow, clamp(low,0.0,1.0));
 }
@@ -72,7 +72,7 @@ void main(){
   #endif
   vec3 Ng = normalize(vN); vec3 V = normalize(cameraPosition-vW);
   #ifdef CUTAWAY
-  if(!gl_FrontFacing && k!=11 && k!=3 && k!=4 && k!=8){ // the cut face of the diorama: packed earth in layers
+  if(!gl_FrontFacing && k!=11 && k!=3 && k!=4 && k!=8 && glow<0.45){ // the cut face of the diorama: packed earth in layers
     vec4 e1=texture2D(uDetail,vec2(vW.x+vW.z,vW.y*2.2)*0.05), e2=texture2D(uDetail,vec2(vW.x-vW.z,vW.y)*0.21); float st=smoothstep(0.42,0.6,fract(vW.y*0.23+e1.g*0.9));
     vec3 ec=mix(vec3(0.030,0.021,0.016),vec3(0.062,0.043,0.030),st)*(0.45+e2.r*0.9); ec=mix(ec*0.35,ec,smoothstep(0.0,14.0,vW.y)); gl_FragColor = vec4(ec*(dot(uSky,vec3(0.33))*1.9+0.12),1.0); return; }
   #endif

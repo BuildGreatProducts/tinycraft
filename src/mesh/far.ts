@@ -19,7 +19,7 @@ const KIND: Record<number, number> = { [B.LEAF]: K.LEAF, [B.LEAFGOLD]: K.LEAF, [
 const CAPS: RGB[] = [hex(0xb23a3f), hex(0x7a4fa8), hex(0x2f8f98), hex(0xc98a3a)]; const PSNOW = hex(0xe9f0f6);
 const c0: RGB = [0, 0, 0];
 function colour(b: number, m: number, x: number, y: number, z: number): RGB {
-  let c: RGB; switch (b) { case B.TURF: c = grassColor(x, z, m); break; case B.TILE: case B.CORE: case B.SPIRE: c = TF[(b === B.TILE ? m : m & 7) % TF.length]; break; case B.DOME: c = TF[m === 1 ? 7 : 5]; break; case B.GLOWCAP: c = CAPS[m & 3]; break; case B.PINE: c = m ? PSNOW : FLAT[b]; break; default: c = FLAT[b] ?? FLAT[B.ROCK]; }
+  let c: RGB; switch (b) { case B.TURF: c = grassColor(x, z, m); break; case B.TILE: case B.CORE: case B.SPIRE: c = TF[m & 7]; break; case B.DOME: c = TF[m & 1 ? 7 : 5]; break; case B.GLOWCAP: c = CAPS[m & 3]; break; case B.PINE: c = m ? PSNOW : FLAT[b]; break; default: c = FLAT[b] ?? FLAT[B.ROCK]; }
   const t = b === B.TIMBER ? PLASTER_TINT[m & 7] : (b === B.ROCK || b === B.SLATE || b === B.BRICK || b === B.COBBLE || b === B.MOSSBRICK) ? STONE_TINT[m & 7] : null; const v = 0.86 + h01(x * 3, y, z * 3) * 0.2 + (noise2(x * 0.3, z * 0.3 + y * 0.2, 9) - 0.5) * 0.2;
   c0[0] = c[0] * v * (t ? t[0] : 1); c0[1] = c[1] * v * (t ? t[1] : 1); c0[2] = c[2] * v * (t ? t[2] : 1); return c0;
 }

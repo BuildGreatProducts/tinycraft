@@ -21,7 +21,7 @@ import { Props, Thing } from './props';
 import { Travel } from './travel';
 import { Magic, THREADS } from './magic';
 import { Realm } from './realm';
-import { clamp, damp } from '../core/rng';
+import { clamp, damp, lerp, smooth } from '../core/rng';
 
 interface Drop { m: THREE.Mesh; b: Body; key: string; age: number; dead: boolean }
 export interface Hit { x: number; y: number; z: number; nx: number; ny: number; nz: number; id: number; reach: boolean }
@@ -123,7 +123,7 @@ export class Game {
   /* ---------------------------------------------------------------- blocks */
   spawnDrop(key: string, x: number, y: number, z: number, pop = 1) { const m = this.itemMesh(key, this.dropMat) as THREE.Mesh; const it = ITEMS[key]; m.scale.setScalar(it.block ? 0.27 : 0.42); const g = m; g.traverse((o) => o.layers.set(LAYER.DYN)); this.scene.add(g); const b = body(x, y, z, 0.1, 0.2); b.vx = (Math.random() - 0.5) * 2 * pop; b.vz = (Math.random() - 0.5) * 2 * pop; b.vy = 3.2 * pop; this.drops.push({ m: g, b, key, age: Math.random() * 0.1, dead: false }); if (this.drops.length > 160) this.drops[0].dead = true; }
   dropsOf(id: number, m: number): [string, number][] {
-    if (id === B.TILE) return [[['tile', 'tileteal', 'thatch'][m % 3], 1]]; if (id === B.WHEAT) return m === 0 ? [['grain', 1 + ((Math.random() * 2) | 0)]] : []; if (isLeaf(id)) return Math.random() < 0.1 ? [['sprout', 1]] : Math.random() < 0.18 ? [[BLOCKS[id].drop!, 1]] : []; if (id === B.SPROUT) return [['sprout', 1]];
+    if (id === B.TILE) return [[['tile', 'tileteal', 'thatch'][(m & 7) % 3], 1]]; if (id === B.WHEAT) return m === 0 ? [['grain', 1 + ((Math.random() * 2) | 0)]] : []; if (isLeaf(id)) return Math.random() < 0.1 ? [['sprout', 1]] : Math.random() < 0.18 ? [[BLOCKS[id].drop!, 1]] : []; if (id === B.SPROUT) return [['sprout', 1]];
     const d = BLOCKS[id].drop; return d && ITEMS[d] ? [[d, BLOCKS[id].dropN ?? 1]] : [];
   }
   breakAt(x: number, y: number, z: number, byPlayer = true, quiet = false) {
@@ -266,7 +266,7 @@ export class Game {
   }
   growTree(x: number, y: number, z: number) { const ht = 3 + ((Math.random() * 3) | 0), id = Math.random() < 0.3 ? B.LEAFGOLD : B.LEAF; for (let i = 0; i < ht; i++) this.w.set(x, y + i, z, B.LOG); for (let j = -2; j <= 2; j++) for (let k = -2; k <= 2; k++) for (let q = -2; q <= 2; q++) if (q * q + k * k + j * j * 1.3 < 5.6 + Math.random() && !this.w.get(x + q, y + ht + j, z + k)) this.w.set(x + q, y + ht + j, z + k, id); audio.place('leaf', { x, y, z }); for (let i = 0; i < 12; i++) this.puffs.spark(x + 0.5, y + 1 + Math.random() * 3, z + 0.5, [0.9, 1.4, 0.5], 2, 1, 0.05); }
   render() {
-    const p = this.pipe; p.exposure = skyState.exp * (1 + this.cave * 0.25); p.warmth = skyState.warm; const f = this.focus.clone(); if (this.mode === 'title') p.span = 74; else p.span = clamp(this.view * 2.1, 44, 130); p.render(this.scene, this.cam, f);
+    const p = this.pipe; p.exposure = skyState.exp * (1 + this.cave * 0.25); p.warmth = skyState.warm; const f = this.focus.clone(); if (this.mode === 'title') p.span = 74; else p.span = clamp(this.view * 2.1, 44, 130); { const w = this.mode === 'title' || this.photo ? 0 : smooth(30, 62, this.view); p.aperture = lerp(1, 0.42, w); p.tilt = lerp(1, 0.8, w); U.uClear.value = w * 0.55; } p.render(this.scene, this.cam, f);
   }
 }
 export { QUALITY, TOOLS, THREADS };

@@ -33,9 +33,9 @@ export const TOWNS: Site[] = [
   S('petalmere', 'Petalmere', 'town', 62, 900, 48, 'blossom', 'Always spring, nobody knows why'),
 ];
 export const WILDS: Site[] = [
-  S('cradle', "Dragon's Cradle", 'wild', 160, -612, 34, 'steppe', 'Warm stones and very large eggs', 26, 'cradle'), S('elder', 'The Hollow Elder', 'wild', -480, 96, 26, 'forest', 'Older than the mist', 22, 'elder'),
-  S('lanternrock', 'Lantern Rock', 'wild', -430, 610, 24, 'forest', 'A light for anyone out late', 22, 'lighthouse'), S('gullstack', 'Gullstack', 'wild', 360, 95, 22, 'isle', '', 22, 'lighthouse'),
-  S('halfpenny', 'Halfpenny Isle', 'wild', 150, -150, 24, 'meadow', '', 21, 'roost'), S('snowdrop', 'Snowdrop', 'wild', -620, -190, 24, 'snow', '', 24, 'roost'), S('marrow', 'Marrow Isle', 'wild', 900, 90, 24, 'lake', '', 21, 'ringgrove'), S('farfen', 'The Far Fen', 'wild', 490, 800, 24, 'fen', '', 21, 'ringgrove'),
+  S('cradle', "Dragon's Cradle", 'wild', 178, -602, 34, 'steppe', 'Warm stones and very large eggs', 26, 'cradle'), S('elder', 'The Hollow Elder', 'wild', -480, 96, 26, 'forest', 'Older than the mist', 22, 'elder'),
+  S('lanternrock', 'Lantern Rock', 'wild', -405, 618, 24, 'forest', 'A light for anyone out late', 22, 'lighthouse'), S('gullstack', 'Gullstack', 'wild', 332, 105, 22, 'isle', '', 22, 'lighthouse'),
+  S('halfpenny', 'Halfpenny Isle', 'wild', 119, -112, 24, 'meadow', '', 21, 'roost'), S('snowdrop', 'Snowdrop', 'wild', -558, -151, 24, 'snow', '', 24, 'roost'), S('marrow', 'Marrow Isle', 'wild', 878, 116, 24, 'lake', '', 21, 'ringgrove'), S('farfen', 'The Far Fen', 'wild', 490, 800, 24, 'fen', '', 21, 'ringgrove'),
 ];
 export const PLACES = [...TOWNS, ...WILDS];
 /** fixed fittings, as offsets from the middle of a place: the needle's eye, the balloon meadow, the great spool and the thread wound on it (0 ember 1 dew 2 gale 3 root 4 moon, 5 the Great Loom, 6 gale and root together) */

@@ -10,7 +10,7 @@ import { sitesIn } from './atlas';
 import { MP } from './chart';
 
 const M = 13, RW = CS + M * 2, CN = LW / CS;
-interface Chunk { cx: number; cz: number; mesh: THREE.Mesh | null; water: THREE.Mesh | null; want: number; got: number; lit: number; litWant: number; busy: boolean; edited: boolean; cover: number; ready: boolean; stale: boolean }
+interface Chunk { cx: number; cz: number; mesh: THREE.Mesh | null; water: THREE.Mesh | null; want: number; got: number; lit: number; litWant: number; busy: boolean; edited: boolean; cover: number; ready: boolean; stale: boolean; lo: boolean }
 interface Far { fx: number; fz: number; mesh: THREE.Mesh | null; ready: boolean; busy: boolean; want: number; got: number }
 interface W1 { post(j: Job, tr: ArrayBuffer[]): void; load: number }
 
@@ -33,11 +33,12 @@ export class Stream {
   group = new THREE.Group(); waterGroup = new THREE.Group(); farGroup = new THREE.Group();
   light = new LightRing(); lamps = new Map<number, Lamp[]>();
   cover = new Uint8Array(CN * CN); coverTex: THREE.DataTexture; landTex: THREE.DataTexture;
-  near = 52; far = 160; detail = 1; fast = false; tris = 0;
+  near = 52; sharp = 27; far = 160; detail = 1; fast = false; tris = 0;
   onTile: (tx: number, tz: number, e: Ent[]) => void = () => {}; onGone: (tx: number, tz: number) => void = () => {}; onRebuilt: () => void = () => {};
   private tiles = new Map<number, { tx: number; tz: number; ready: boolean }>(); private chunks = new Map<number, Chunk>(); private fars = new Map<number, Far>();
   private pool: W1[] = []; private jobs = new Map<number, { done: (d: any) => void; w: W1 }>(); private n = 1; private inbox: Done[] = []; private px = 0; private pz = 0; private scan = 0; private maps = new Map<string, (p: Uint8ClampedArray) => void>(); private mapQ: [number, number][] = [];
   constructor(public w: World, public r: THREE.WebGLRenderer, public mat: THREE.Material, public farMat: THREE.Material, public waterMat: THREE.Material) {
+    r.initTexture(this.light.texA); r.initTexture(this.light.texB);
     this.coverTex = new THREE.DataTexture(this.cover, CN, CN, THREE.RedFormat); this.coverTex.wrapS = this.coverTex.wrapT = THREE.RepeatWrapping; this.coverTex.unpackAlignment = 1; this.coverTex.needsUpdate = true;
     this.landTex = new THREE.DataTexture(w.land, 128, 128, THREE.RedFormat); this.landTex.wrapS = this.landTex.wrapT = THREE.RepeatWrapping; this.landTex.magFilter = this.landTex.minFilter = THREE.LinearFilter; this.landTex.unpackAlignment = 1; this.landTex.needsUpdate = true;
     const n = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1)); try { for (let i = 0; i < n; i++) this.pool.push(this.spawn(new WorkerCtor())); } catch { this.pool = []; } if (!this.pool.length) this.pool.push(this.local());
@@ -67,7 +68,7 @@ export class Stream {
     this.px = px; this.pz = pz; let did = false, solid = 0;
     while (this.inbox.length && (budget > 0 || this.inbox[0].t === 'gen')) { let i = this.inbox.findIndex((d) => d.t === 'gen'); if (i < 0) i = 0; const d = this.inbox.splice(i, 1)[0]; if (d.t !== 'gen') budget--; const j = this.settle(d.n); j?.done(d); if (d.t === 'chunk') { solid++; did = true; } }
     if (solid || did) this.onRebuilt();
-    let cov = false; for (const c of this.chunks.values()) if (c.ready && c.cover < 1) { c.cover = Math.min(1, c.cover + dt * 2.6); this.cover[((c.cz & (CN - 1)) * CN) + (c.cx & (CN - 1))] = c.cover * 255; cov = true; } if (cov) this.coverTex.needsUpdate = true;
+    let cov = false; for (const c of this.chunks.values()) if (c.ready && (c.cover < 1 || this.cover[((c.cz & (CN - 1)) * CN) + (c.cx & (CN - 1))] !== 255)) { c.cover = Math.min(1, c.cover + dt * 2.6); this.cover[((c.cz & (CN - 1)) * CN) + (c.cx & (CN - 1))] = c.cover * 255; cov = true; } if (cov) this.coverTex.needsUpdate = true;
     if (this.w.landDirty) { this.w.landDirty = false; this.landTex.needsUpdate = true; }
     this.plan();
   }
@@ -80,8 +81,8 @@ export class Stream {
     const push = (d: number, go: (w: W1) => void, own: W1 | null) => { if (own && own.load >= cap + 1) return; if (best.length < free * 3 || d < best[best.length - 1].d) { let i = best.length; while (i > 0 && best[i - 1].d > d) i--; best.splice(i, 0, { d, go, own }); if (best.length > free * 3) best.pop(); } };
     for (let tz = Math.floor((pz - T) / TS); tz <= Math.floor((pz + T) / TS); tz++) for (let tx = Math.floor((px - T) / TS); tx <= Math.floor((px + T) / TS); tx++) { const k = tkey(tx, tz); if (this.tiles.has(k)) continue; const d = Math.max(Math.abs(tx * TS + 8 - px), Math.abs(tz * TS + 8 - pz)); if (d < T + 4) push(d - 16, (q) => this.gen(tx, tz, q), this.owner(tx * TS, tz * TS)); }
     const R = this.near; for (let cz = Math.floor((pz - R) / CS); cz <= Math.floor((pz + R) / CS); cz++) for (let cx = Math.floor((px - R) / CS); cx <= Math.floor((px + R) / CS); cx++) {
-      const d = Math.hypot(cx * CS + 4 - px, cz * CS + 4 - pz); if (d > R) continue; const c = this.chunks.get(this.ck(cx, cz)); if (c && (c.busy || (c.got === c.want && c.lit === c.litWant && !c.stale))) continue; const x0 = cx * CS - M, z0 = cz * CS - M; if (!(w.loaded(x0, z0) && w.loaded(x0 + RW - 1, z0) && w.loaded(x0, z0 + RW - 1) && w.loaded(x0 + RW - 1, z0 + RW - 1) && w.loaded(x0 + 16, z0) && w.loaded(x0, z0 + 16) && w.loaded(x0 + 16, z0 + 16) && w.loaded(x0 + 16, z0 + RW - 1) && w.loaded(x0 + RW - 1, z0 + 16))) continue;
-      push(c?.stale && c.got === c.want ? d + 300 : d, (q) => { let c = this.chunks.get(this.ck(cx, cz)); if (!c) { c = { cx, cz, mesh: null, water: null, want: 1, got: 0, lit: 0, litWant: 1, busy: false, edited: false, cover: 0, ready: false, stale: false }; this.chunks.set(this.ck(cx, cz), c); } this.chunk(c, q); }, null);
+      const d = Math.hypot(cx * CS + 4 - px, cz * CS + 4 - pz); if (d > R) continue; const c = this.chunks.get(this.ck(cx, cz)); if (c && !c.busy && !c.stale && c.ready && (c.lo ? d < this.sharp && !this.fast : d > this.sharp + 16)) c.stale = true; if (c && (c.busy || (c.got === c.want && c.lit === c.litWant && !c.stale))) continue; const x0 = cx * CS - M, z0 = cz * CS - M; if (!(w.loaded(x0, z0) && w.loaded(x0 + RW - 1, z0) && w.loaded(x0, z0 + RW - 1) && w.loaded(x0 + RW - 1, z0 + RW - 1) && w.loaded(x0 + 16, z0) && w.loaded(x0, z0 + 16) && w.loaded(x0 + 16, z0 + 16) && w.loaded(x0 + 16, z0 + RW - 1) && w.loaded(x0 + RW - 1, z0 + 16))) continue;
+      push(c?.stale && c.got === c.want ? d + (c.lo && d < this.sharp ? 60 : 300) : d, (q) => { let c = this.chunks.get(this.ck(cx, cz)); if (!c) { c = { cx, cz, mesh: null, water: null, want: 1, got: 0, lit: 0, litWant: 1, busy: false, edited: false, cover: 0, ready: false, stale: false, lo: false }; this.chunks.set(this.ck(cx, cz), c); } this.chunk(c, q); }, null);
     }
     const F = this.far; for (let fz = Math.floor((pz - F) / FT); fz <= Math.floor((pz + F) / FT); fz++) for (let fx = Math.floor((px - F) / FT); fx <= Math.floor((px + F) / FT); fx++) { const d = Math.hypot(fx * FT + 16 - px, fz * FT + 16 - pz); if (d > F + 16) continue; const f = this.fars.get(tkey(fx, fz)); if (f && (f.busy || f.got === f.want)) continue; push(d + (f ? 500 : 45), (q) => this.farTile(fx, fz, q), this.owner(fx * FT, fz * FT)); }
     if (this.mapQ.length) push(260, (q) => { const [mx, mz] = this.mapQ.shift()!; this.send(q, { t: 'map', mx, mz }, [], (d) => { const k = mx + ',' + mz; this.maps.get(k)?.(d?.px ?? new Uint8ClampedArray(MP * MP * 4)); this.maps.delete(k); }); }, null);
@@ -92,9 +93,9 @@ export class Stream {
     this.send(q, { t: 'gen', tx, tz }, [], (d) => { if (!d) { this.tiles.delete(k); return; } if (this.tiles.get(k) !== t) return; this.w.put(tx, tz, d.id, d.meta); t.ready = true; this.onTile(tx, tz, d.ents); });
   }
   private chunk(c: Chunk, q: W1) {
-    const geo = c.got !== c.want || c.stale, want = c.want, lw = c.litWant, [id, meta] = this.w.region(c.cx * CS - M, c.cz * CS - M, RW); c.busy = true; c.stale = false; c.edited = false;
-    this.send(q, { t: 'chunk', cx: c.cx, cz: c.cz, w: RW, m: M, id, meta, detail: this.detail, geo }, [id.buffer as ArrayBuffer, meta.buffer as ArrayBuffer], (d) => {
-      c.busy = false; if (this.chunks.get(this.ck(c.cx, c.cz)) !== c || !d) return; c.lit = lw; if (c.lit !== c.litWant) c.edited = true; this.light.put(this.r, c.cx, c.cz, d.a, d.b); this.lamps.set(this.ck(c.cx, c.cz), d.lamps); if (!geo) return; c.got = want; if (c.got !== c.want) c.edited = true;
+    const geo = c.got !== c.want || c.stale, want = c.want, lw = c.litWant, lo = Math.hypot(c.cx * CS + 4 - this.px, c.cz * CS + 4 - this.pz) > this.sharp + (c.lo ? 0 : 8) || this.fast, [id, meta] = this.w.region(c.cx * CS - M, c.cz * CS - M, RW); c.busy = true; c.stale = false; c.edited = false;
+    this.send(q, { t: 'chunk', cx: c.cx, cz: c.cz, w: RW, m: M, id, meta, detail: this.detail, lo, geo }, [id.buffer as ArrayBuffer, meta.buffer as ArrayBuffer], (d) => {
+      c.busy = false; if (this.chunks.get(this.ck(c.cx, c.cz)) !== c || !d) return; c.lit = lw; if (c.lit !== c.litWant) c.edited = true; this.light.put(this.r, c.cx, c.cz, d.a, d.b); this.lamps.set(this.ck(c.cx, c.cz), d.lamps); if (!geo) return; c.got = want; c.lo = lo; if (c.got !== c.want) c.edited = true;
       c.mesh = this.swap(c.mesh, d.geo ? solidGeometry(d.geo) : null, this.mat, this.group); c.water = this.swap(c.water, d.water ? waterGeometry(d.water) : null, this.waterMat, this.waterGroup); if (c.water) c.water.renderOrder = 5; c.ready = true;
     });
   }
