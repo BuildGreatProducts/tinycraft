@@ -41,8 +41,8 @@ export class First {
   wants() { return !this.s.open && (this.now === 'nan' || this.now === 'leave' || this.now === 'walk'); }
   async talk(): Promise<boolean> {
     const s = this.s, g = this.g, E = g.errands; if (s.open) return false; const n = this.now;
-    if (n === 'walk' || n === 'nan') { E.bump('walk', 9); await s.run(HELLO); if (s.flags.has('skip')) { this.skip(); await s.run(SKIPPED); E.closeFirst(); this.unpick(); return true; } E.bump('nan'); return true; }
-    if (n === 'leave') { await s.run(SENDOFF); E.bump('leave'); this.unpick(); return true; }
+    if (n === 'walk' || n === 'nan') { E.bump('walk', 9); await s.run(HELLO); if (s.flags.has('skip')) { this.skip(); await s.run(SKIPPED); E.closeFirst(); await this.unpick(); return true; } E.bump('nan'); return true; }
+    if (n === 'leave') { await s.run(SENDOFF); E.bump('leave'); await this.unpick(); return true; }
     await s.ui.line(s.who('nan'), E.step(ARCS[0])!.talk); return true;
   }
   echoed() { this.g.errands.bump('echo'); this.bark(['Well? What was it?', 'Come and tell me. I have put the kettle on, and I have been counting the pipes.'], 1.2); }
@@ -109,9 +109,9 @@ export class First {
   }
   private told = 0;
   /** every stitch lets go at once, the sun comes up, and there is a road */
-  unpick() {
-    const g = this.g, s = this.s; this.clear(); s.open = true; s.track = s.echoes.length ? 'other' : 'threads'; const c = this.curtain ?? (this.hang(), this.curtain!); g.shot = { x: 46.8, y: 23, z: 66, view: 26, k: 2.2 }; g.after(1.0, () => { c.go = 0.001; audio.gateway(); g.shake = 0.4; const S = g.fx.s; for (let i = 0; i < 5; i++) S.sew(g.fx.arc([EDGE.x0, 21 + i * 0.9, EDGE.z], [EDGE.x1 + 6, 27 + i, EDGE.z - 4], 3, 40), { c: i & 1 ? HUE.gold : HUE.moon, w: 0.07, draw: 0.8, hold: 0.1, out: 0.8, wait: i * 0.08 }); S.wave(46.8, 23, EDGE.z, 7, 1, 0.8); S.flash(46.8, 23, EDGE.z, [1.8, 1.4, 2.4], 10, 1.2); S.mark({ k: D.RIPPLE, x: 46.8, y: 21, z: EDGE.z, r: 7, c: HUE.moon, life: 2, tall: 2 }); for (let i = 0; i < 6; i++) g.fx.crosses(EDGE.x0 + i * 1.3, 22 + (i % 3), EDGE.z, i & 1 ? HUE.gold : HUE.moon, 12, 3); });
-    if (g.time > 0.6 || g.time < 0.25) this.dawn = 0; g.after(3.6, () => { audio.fanfare(); s.ui.chapter('The whole realm', 'Go where you like', 'Your journal keeps track of everything. None of it is in a hurry'); g.shot = null; s.ui.quest(); g.save(); });
+  async unpick() {
+    const g = this.g, s = this.s; this.clear(); s.open = true; s.track = s.echoes.length ? 'other' : 'threads'; const c = this.curtain ?? (this.hang(), this.curtain!); s.ui.hushed(); s.ui.scene(true); g.shot = { x: 46.8, y: 23, z: 66, view: 26, k: 2.2 }; g.after(1.0, () => { c.go = 0.001; audio.gateway(); g.shake = 0.4; const S = g.fx.s; for (let i = 0; i < 5; i++) S.sew(g.fx.arc([EDGE.x0, 21 + i * 0.9, EDGE.z], [EDGE.x1 + 6, 27 + i, EDGE.z - 4], 3, 40), { c: i & 1 ? HUE.gold : HUE.moon, w: 0.07, draw: 0.8, hold: 0.1, out: 0.8, wait: i * 0.08 }); S.wave(46.8, 23, EDGE.z, 7, 1, 0.8); S.flash(46.8, 23, EDGE.z, [1.8, 1.4, 2.4], 10, 1.2); S.mark({ k: D.RIPPLE, x: 46.8, y: 21, z: EDGE.z, r: 7, c: HUE.moon, life: 2, tall: 2 }); for (let i = 0; i < 6; i++) g.fx.crosses(EDGE.x0 + i * 1.3, 22 + (i % 3), EDGE.z, i & 1 ? HUE.gold : HUE.moon, 12, 3); });
+    if (g.time > 0.6 || g.time < 0.25) this.dawn = 0; await s.wait(4.4); s.ui.scene(false); audio.fanfare(); s.ui.chapter('The whole realm', 'Go where you like', 'Your journal keeps track of everything. None of it is in a hurry'); g.shot = null; s.ui.quest(); g.save();
   }
   private fall(dt: number) { const c = this.curtain!; c.go += dt * 0.55; this.sway(c.go); if (c.go > 1.4) { this.g.scene.remove(c.m); c.m.geometry.dispose(); this.curtain = null; } }
   private sunrise(dt: number) { const g = this.g; this.dawn += dt; const t = g.time < 0.4 ? g.time + 1 : g.time; const v = t + (1.285 - t) * damp(0.75, dt) + dt * 0.012; g.time = v % 1; if (v >= 1.28 || this.dawn > 14) this.dawn = -1; }

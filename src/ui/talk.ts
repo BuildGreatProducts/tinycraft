@@ -35,7 +35,8 @@ export class Talk implements Omit<Teller, 'quest'> {
   /** the words that are still to come keep their place, so that nothing jumps about */
   private type(box: HTMLElement, s: string) { this.box = box; this.text = s; this.shown = this.fast ? s.length : 0; this.paint(); }
   private paint() { const k = Math.min(this.text.length, Math.floor(this.shown)); this.box.querySelector('span')!.textContent = this.text.slice(0, k); const e = this.box.querySelector('em'); if (e) e.textContent = this.text.slice(k); }
-  async line(w: Speaker | null, s: string) { this.say(w, s); if (this.fast) return; this.mode = 'line'; await this.wait(); }
+  /** narration inside a letterboxed scene goes in the letterbox */
+  async line(w: Speaker | null, s: string) { if (!w && document.body.classList.contains('scene')) { this.$.talk.hidden = true; if (!this.fast) await this.caption('', s); return; } this.say(w, s); if (this.fast) return; this.mode = 'line'; await this.wait(); }
   async ask(w: Speaker | null, s: string, o: string[]) {
     this.fast = false; this.say(w, s); this.mode = 'ask'; this.n = o.length; this.sel = 0; const T = this.$.talk; T.querySelector('ol')!.innerHTML = o.map((q, i) => `<li data-i="${i}">${this.g.touchy ? '' : cap(String(i + 1))}<button tabindex="-1">${esc(q)}</button></li>`).join(''); T.classList.add('wait'); T.querySelector('footer')!.innerHTML = this.g.touchy ? '' : `${cap('W')}${cap('S')} to choose, ${cap('Space')} to say it`; this.mark(); const r = await this.wait(); return r;
   }

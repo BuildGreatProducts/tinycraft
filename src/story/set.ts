@@ -26,3 +26,18 @@ export const PIECES: Record<string, () => Piece> = {
   /** the great tapestry: a frame with cloth in it. The cloth is painted on from outside */
   frame() { const r = new THREE.Group(); sculpt(paint, (g) => { g.pen(K.WOOD, 0.15); for (const s of [-1, 1]) { g.box(s * 1.75, 1.35, 0, 0.08, 1.35, 0.08, 0.02, W); g.box(s * 1.75, 0.06, 0, 0.12, 0.06, 0.42, 0.02, W2); g.pen(K.METAL, 0.7); g.ball(s * 1.75, 2.78, 0, 0.11, 0.11, 0.11, GOLD, 8, 6); g.pen(K.WOOD, 0.15); } g.box(0, 2.6, 0, 1.75, 0.07, 0.07, 0.02, W); g.box(0, 0.34, 0, 1.75, 0.07, 0.07, 0.02, W); g.pen(K.CLOTH, 0.02); g.box(0, 1.47, -0.03, 1.62, 1.07, 0.02, 0.01, hex(0xd8c8a0)); }, r); return { root: r }; },
 };
+
+/** One long piece of yarn, held up by everybody along it. It sags between them until they pull. */
+export class Rope {
+  m: THREE.Mesh<THREE.TubeGeometry, THREE.MeshBasicMaterial>; private sag = 1; pull = 0; private drawn = -1; private map: THREE.CanvasTexture;
+  constructor(private hands: THREE.Vector3[]) {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 32; const c = cv.getContext('2d')!; c.fillStyle = '#f0b848'; c.fillRect(0, 0, 32, 32); for (const [w, s] of [[11, '#a86a1e'], [4, '#fff0b8']] as const) { c.strokeStyle = s; c.lineWidth = w; const o = w > 5 ? 0 : 14; for (const d of [-32, 0, 32]) { c.beginPath(); c.moveTo(d + o - 8, 40); c.lineTo(d + o + 40, -8); c.stroke(); } }
+    this.map = new THREE.CanvasTexture(cv); this.map.wrapS = this.map.wrapT = THREE.RepeatWrapping; this.map.colorSpace = THREE.SRGBColorSpace; this.map.repeat.set(170, 1); this.m = new THREE.Mesh(this.shape(1), new THREE.MeshBasicMaterial({ map: this.map })); this.m.layers.set(1); this.m.frustumCulled = false;
+  }
+  private shape(s: number) { const p: THREE.Vector3[] = [], h = this.hands; h.forEach((a, i) => { p.push(a); const b = h[i + 1]; if (b) for (const k of [0.3, 0.5, 0.7]) p.push(a.clone().lerp(b, k).add(new THREE.Vector3(0, -a.distanceTo(b) * 0.16 * s * (k === 0.5 ? 1 : 0.84), 0))); }); return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p, false, 'centripetal'), 220, 0.05, 6); }
+  update(dt: number, t: number) {
+    this.sag += ((this.pull ? 0.04 : 1) - this.sag) * Math.min(1, dt * (this.pull ? 7 : 2)); const s = this.sag + (this.pull ? Math.sin(t * 34) * 0.05 * Math.max(0, 1 - this.pull * 0.4) : Math.sin(t * 1.7) * 0.05); if (this.pull) { this.pull += dt; this.map.offset.x = -Math.min(1, this.pull * 0.5) * 6; } if (Math.abs(s - this.drawn) > 0.004) { this.m.geometry.dispose(); this.m.geometry = this.shape(s); this.drawn = s; }
+    const b = this.pull ? 1.5 + 1.6 * Math.exp(-this.pull * 0.8) : 0.95; this.m.material.color.setScalar(b);
+  }
+  dispose() { this.m.removeFromParent(); this.m.geometry.dispose(); this.m.material.dispose(); this.map.dispose(); }
+}
