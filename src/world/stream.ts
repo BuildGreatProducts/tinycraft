@@ -10,7 +10,7 @@ import { sitesIn } from './atlas';
 import { MP } from './chart';
 
 const M = 13, RW = CS + M * 2, CN = LW / CS;
-interface Chunk { cx: number; cz: number; mesh: THREE.Mesh | null; water: THREE.Mesh | null; want: number; got: number; lit: number; litWant: number; busy: boolean; edited: boolean; cover: number; ready: boolean; stale: boolean; lo: boolean }
+interface Chunk { cx: number; cz: number; mesh: THREE.Mesh | null; water: THREE.Mesh | null; want: number; got: number; lit: number; litWant: number; busy: boolean; edited: boolean; cover: number; ready: boolean; stale: boolean; lo: boolean; fails: number }
 interface Far { fx: number; fz: number; mesh: THREE.Mesh | null; ready: boolean; busy: boolean; want: number; got: number }
 interface W1 { post(j: Job, tr: ArrayBuffer[]): void; load: number }
 
@@ -59,7 +59,7 @@ export class Stream {
     for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const c = this.chunks.get(this.ck((x + i) >> 3, (z + j) >> 3)); if (c) { c.want++; c.edited = true; } }
     const f = this.fars.get(tkey(Math.floor(x / FT), Math.floor(z / FT))); if (f) f.want++;
   }
-  setDetail(k: number, near: number, far: number) { if (k !== this.detail) for (const c of this.chunks.values()) c.stale = true; this.detail = k; this.near = near; this.far = far; }
+  setDetail(k: number, near: number, far: number, sharp = 27) { this.sharp = sharp; if (k !== this.detail) for (const c of this.chunks.values()) c.stale = true; this.detail = k; this.near = near; this.far = far; }
 
   /** how much of the area within `r` blocks is ready to be seen, 0..1 */
   ready(x: number, z: number, r: number) { let n = 0, t = 0; for (let cz = (z - r) >> 3; cz <= (z + r) >> 3; cz++) for (let cx = (x - r) >> 3; cx <= (x + r) >> 3; cx++) { if (Math.hypot(cx * 8 + 4 - x, cz * 8 + 4 - z) > r) continue; t++; if (this.chunks.get(this.ck(cx, cz))?.ready) n++; } return t ? n / t : 1; }
@@ -82,7 +82,7 @@ export class Stream {
     for (let tz = Math.floor((pz - T) / TS); tz <= Math.floor((pz + T) / TS); tz++) for (let tx = Math.floor((px - T) / TS); tx <= Math.floor((px + T) / TS); tx++) { const k = tkey(tx, tz); if (this.tiles.has(k)) continue; const d = Math.max(Math.abs(tx * TS + 8 - px), Math.abs(tz * TS + 8 - pz)); if (d < T + 4) push(d - 16, (q) => this.gen(tx, tz, q), this.owner(tx * TS, tz * TS)); }
     const R = this.near; for (let cz = Math.floor((pz - R) / CS); cz <= Math.floor((pz + R) / CS); cz++) for (let cx = Math.floor((px - R) / CS); cx <= Math.floor((px + R) / CS); cx++) {
       const d = Math.hypot(cx * CS + 4 - px, cz * CS + 4 - pz); if (d > R) continue; const c = this.chunks.get(this.ck(cx, cz)); if (c && !c.busy && !c.stale && c.ready && (c.lo ? d < this.sharp && !this.fast : d > this.sharp + 16)) c.stale = true; if (c && (c.busy || (c.got === c.want && c.lit === c.litWant && !c.stale))) continue; const x0 = cx * CS - M, z0 = cz * CS - M; if (!(w.loaded(x0, z0) && w.loaded(x0 + RW - 1, z0) && w.loaded(x0, z0 + RW - 1) && w.loaded(x0 + RW - 1, z0 + RW - 1) && w.loaded(x0 + 16, z0) && w.loaded(x0, z0 + 16) && w.loaded(x0 + 16, z0 + 16) && w.loaded(x0 + 16, z0 + RW - 1) && w.loaded(x0 + RW - 1, z0 + 16))) continue;
-      push(c?.stale && c.got === c.want ? d + (c.lo && d < this.sharp ? 60 : 300) : d, (q) => { let c = this.chunks.get(this.ck(cx, cz)); if (!c) { c = { cx, cz, mesh: null, water: null, want: 1, got: 0, lit: 0, litWant: 1, busy: false, edited: false, cover: 0, ready: false, stale: false, lo: false }; this.chunks.set(this.ck(cx, cz), c); } this.chunk(c, q); }, null);
+      push(c?.stale && c.got === c.want ? d + (c.lo && d < this.sharp ? 60 : 300) : d, (q) => { let c = this.chunks.get(this.ck(cx, cz)); if (!c) { c = { cx, cz, mesh: null, water: null, want: 1, got: 0, lit: 0, litWant: 1, busy: false, edited: false, cover: 0, ready: false, stale: false, lo: false, fails: 0 }; this.chunks.set(this.ck(cx, cz), c); } this.chunk(c, q); }, null);
     }
     const F = this.far; for (let fz = Math.floor((pz - F) / FT); fz <= Math.floor((pz + F) / FT); fz++) for (let fx = Math.floor((px - F) / FT); fx <= Math.floor((px + F) / FT); fx++) { const d = Math.hypot(fx * FT + 16 - px, fz * FT + 16 - pz); if (d > F + 16) continue; const f = this.fars.get(tkey(fx, fz)); if (f && (f.busy || f.got === f.want)) continue; push(d + (f ? 500 : 45), (q) => this.farTile(fx, fz, q), this.owner(fx * FT, fz * FT)); }
     if (this.mapQ.length) push(260, (q) => { const [mx, mz] = this.mapQ.shift()!; this.send(q, { t: 'map', mx, mz }, [], (d) => { const k = mx + ',' + mz; this.maps.get(k)?.(d?.px ?? new Uint8ClampedArray(MP * MP * 4)); this.maps.delete(k); }); }, null);
@@ -95,7 +95,7 @@ export class Stream {
   private chunk(c: Chunk, q: W1) {
     const geo = c.got !== c.want || c.stale, want = c.want, lw = c.litWant, lo = Math.hypot(c.cx * CS + 4 - this.px, c.cz * CS + 4 - this.pz) > this.sharp + (c.lo ? 0 : 8) || this.fast, [id, meta] = this.w.region(c.cx * CS - M, c.cz * CS - M, RW); c.busy = true; c.stale = false; c.edited = false;
     this.send(q, { t: 'chunk', cx: c.cx, cz: c.cz, w: RW, m: M, id, meta, detail: this.detail, lo, geo }, [id.buffer as ArrayBuffer, meta.buffer as ArrayBuffer], (d) => {
-      c.busy = false; if (this.chunks.get(this.ck(c.cx, c.cz)) !== c || !d) return; c.lit = lw; if (c.lit !== c.litWant) c.edited = true; this.light.put(this.r, c.cx, c.cz, d.a, d.b); this.lamps.set(this.ck(c.cx, c.cz), d.lamps); if (!geo) return; c.got = want; c.lo = lo; if (c.got !== c.want) c.edited = true;
+      c.busy = false; if (this.chunks.get(this.ck(c.cx, c.cz)) !== c) return; if (!d) { if (++c.fails > 3) { c.got = want; c.lit = lw; c.ready = true; } return; } c.fails = 0; c.lit = lw; if (c.lit !== c.litWant) c.edited = true; this.light.put(this.r, c.cx, c.cz, d.a, d.b); this.lamps.set(this.ck(c.cx, c.cz), d.lamps); if (!geo) return; c.got = want; c.lo = lo; if (c.got !== c.want) c.edited = true;
       c.mesh = this.swap(c.mesh, d.geo ? solidGeometry(d.geo) : null, this.mat, this.group); c.water = this.swap(c.water, d.water ? waterGeometry(d.water) : null, this.waterMat, this.waterGroup); if (c.water) c.water.renderOrder = 5; c.ready = true;
     });
   }

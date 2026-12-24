@@ -110,5 +110,5 @@ export const isBrick = (b: number) => b === B.BRICK || b === B.MOSSBRICK;
 export const isRocky = (b: number) => b === B.ROCK || b === B.EMBER || b === B.COPPER || b === B.SLATE || b === B.DEEPROCK;
 export const isLeaf = (b: number) => b === B.LEAF || b === B.LEAFGOLD || b === B.PINE || b === B.BLOSSOM || b === B.SILVERLEAF;
 /** shades of stone and plaster picked by a block's meta */
-export const STONE_TINT: [number, number, number][] = [[1, 1, 1], [1.2, 1.25, 1.3], [1.3, 1.02, 0.78], [0.6, 0.64, 0.76], [0.86, 0.82, 1.14], [0.95, 1.08, 0.98]];
+export const STONE_TINT: [number, number, number][] = [[1, 1, 1], [1.2, 1.25, 1.3], [1.3, 1.02, 0.78], [0.6, 0.64, 0.76], [0.86, 0.82, 1.14], [0.95, 1.08, 0.98], /* whitewash */ [1.72, 1.66, 1.5], /* rose */ [1.52, 0.95, 0.76]];
 export const PLASTER_TINT: [number, number, number][] = [[1, 1, 1], [1.12, 1.2, 1.36], [1.1, 0.86, 0.8], [1.12, 0.92, 0.6], [0.8, 0.94, 1.16], [0.62, 0.56, 0.54]];

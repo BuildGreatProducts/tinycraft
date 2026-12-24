@@ -19,7 +19,7 @@ const ALB = new Float32Array(256 * 3); for (const d of BLOCKS) if (d) ALB.set(d.
 export interface Lamp { x: number; y: number; z: number; r: number; c: number[]; win: boolean; id: number }
 export function lampsIn(b: Box): Lamp[] {
   const out: Lamp[] = []; const n = b.w * b.d;
-  for (let i = 0; i < b.id.length; i++) { const q = b.id[i]; if (!LIGHTS[q]) continue; const m = b.meta[i]; if (q === B.BEACON && !m) continue; let l = BLOCKS[q].light!; if (q === B.LANTERN && m === 1) l = [0.45, 0.5, 1.15, 9]; if (q === B.SPOOL || q === B.VEIL || q === B.RUNE) l = TINTL[m % TINTL.length]; if (q === B.MOONGLASS && m) l = TINTL[m % TINTL.length]; const y = (i / n) | 0, z = ((i % n) / b.w) | 0; out.push({ x: b.x0 + (i % b.w), y, z: b.z0 + z, r: l[3], c: [l[0], l[1], l[2]], win: q === B.WINDOW, id: q }); }
+  for (let i = 0; i < b.id.length; i++) { const q = b.id[i]; if (!LIGHTS[q]) continue; const m = b.meta[i]; if (q === B.BEACON && !m) continue; let l = BLOCKS[q].light ?? [2.6, 1.35, 0.5, 10]; if (q === B.LANTERN && m === 1) l = [0.45, 0.5, 1.15, 9]; if (q === B.SPOOL || q === B.VEIL || q === B.RUNE) l = TINTL[m % TINTL.length]; if (q === B.MOONGLASS && m) l = TINTL[m % TINTL.length]; const y = (i / n) | 0, z = ((i % n) / b.w) | 0; out.push({ x: b.x0 + (i % b.w), y, z: b.z0 + z, r: l[3], c: [l[0], l[1], l[2]], win: q === B.WINDOW, id: q }); }
   return out;
 }
 /** glow of magic things by thread: ember, dew, gale, root, moon, gold */

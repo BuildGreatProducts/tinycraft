@@ -64,7 +64,7 @@ export class Game {
     if (saved) {
       this.inv.slots = saved.slots; this.inv.tools = new Set(saved.tools); this.time = saved.time; this.lit = !!saved.lit; this.hp = saved.hp ?? 6;
       if (saved.v === 2) { this.errands.done = new Set(saved.done); this.errands.n = saved.n; R.seen = new Set(saved.seen); R.gates = new Set(saved.gates); R.explored = new Set(saved.expl); R.coins = saved.coins; R.mark = saved.mark ?? null; M.lv = saved.lv; M.charge = saved.charge; M.needle = saved.needle ?? []; M.loomed = !!saved.loomed; T.own = saved.own; T.last = saved.last ?? 'horse'; T.boat = saved.boat ?? null; T.restore(); this.told = new Set(saved.told ?? []); for (const t of saved.tmp ?? []) this.w.set(t.x, t.y, t.z, t.id, t.meta); }
-      else this.errands.fromV1(saved.err[0], saved.err[1]);
+      else this.errands.fromV1(saved.err?.[0] ?? 0, saved.err?.[1] ?? 0);
     }
     this.errands.already = (id) => (id === 'road' ? R.seen.has('brindlewick') : id === 'capital' ? R.seen.has('candlemarch') : id === 'horse' ? T.own.horse !== null : id === 'dragon' ? T.own.dragon !== null : id === 'thread' ? M.lv[2] > 0 : id === 'embers' ? M.lv[0] > 0 : id === 'dews' ? M.lv[1] > 0 : id === 'moons' ? M.lv[4] > 0 : id === 'beacon' ? this.lit : false);
     this.chips = new Chips(this.w); this.scene.add(this.chips.mesh, this.puffs.mesh, this.rings.group, this.birds.group); this.focus.set(this.pb.x, this.pb.y + 1, this.pb.z); this.land0 = { x: this.pb.x, z: this.pb.z };
@@ -92,7 +92,7 @@ export class Game {
   }
 
   /* ---------------------------------------------------------------- saving */
-  private readSave(): any { for (const k of [SAVE, SAVE1]) try { const s = localStorage.getItem(k); if (s) return JSON.parse(s); } catch { /* damaged or unavailable: try the older one */ } return null; }
+  private readSave(): any { for (const k of [SAVE, SAVE1]) try { const s = localStorage.getItem(k); const v = s && JSON.parse(s); if (v && Array.isArray(v.pos) && Array.isArray(v.slots) && v.edits) return v; } catch { /* damaged or unavailable: try the older one */ } return null; }
   save() {
     if (this.warping) return; const T = this.travel, M = this.magic, R = this.realm, grounded = !T.ride || (T.ride.kind !== 'skiff' && T.ride.kind !== 'balloon' && !T.flying); void grounded;
     try { localStorage.setItem(SAVE, JSON.stringify({ v: 2, edits: this.w.pack(), pos: this.safe.map((v) => Math.round(v * 100) / 100), slots: this.inv.slots, tools: [...this.inv.tools], done: [...this.errands.done], n: this.errands.n, time: this.time, lit: this.lit, hp: this.hp, seen: [...R.seen], gates: [...R.gates], expl: [...R.explored], coins: R.coins, mark: R.mark, lv: M.lv, charge: M.charge, needle: M.needle, loomed: M.loomed, own: T.own, last: T.last, boat: T.boat, told: [...this.told], tmp: M.tmp.map(({ x, y, z, id, meta }) => ({ x, y, z, id, meta })) })); } catch { /* storage may be unavailable */ }
@@ -245,6 +245,8 @@ export class Game {
     this.drops = this.drops.filter((d) => !d.dead);
   }
   private wasRide = 0;
+  /** how strong the tilt-shift is, from the menu or photo mode */
+  blur = 1;
   /** height above whatever is below, when flying */
   private alt = 0;
   private camera(dt: number) {
@@ -269,7 +271,7 @@ export class Game {
   }
   growTree(x: number, y: number, z: number) { const ht = 3 + ((Math.random() * 3) | 0), id = Math.random() < 0.3 ? B.LEAFGOLD : B.LEAF; for (let i = 0; i < ht; i++) this.w.set(x, y + i, z, B.LOG); for (let j = -2; j <= 2; j++) for (let k = -2; k <= 2; k++) for (let q = -2; q <= 2; q++) if (q * q + k * k + j * j * 1.3 < 5.6 + Math.random() && !this.w.get(x + q, y + ht + j, z + k)) this.w.set(x + q, y + ht + j, z + k, id); audio.place('leaf', { x, y, z }); for (let i = 0; i < 12; i++) this.puffs.spark(x + 0.5, y + 1 + Math.random() * 3, z + 0.5, [0.9, 1.4, 0.5], 2, 1, 0.05); }
   render() {
-    const p = this.pipe; p.exposure = skyState.exp * (1 + this.cave * 0.25); p.warmth = skyState.warm; const f = this.focus.clone(); if (this.mode === 'title') p.span = 74; else p.span = clamp(this.view * 2.1, 44, 130); { const w = this.mode === 'title' || this.photo ? 0 : smooth(30, 62, this.view); p.aperture = lerp(1, 0.42, w); p.tilt = lerp(1, 0.8, w); U.uClear.value = Math.max(w * 0.55, smooth(4, 28, this.alt) * 0.72); p.band = 0.046 + (this.alt * 0.95) / Math.sin(this.pitch) / (this.view / 2 / Math.tan((this.cam.fov * Math.PI) / 360)); } p.render(this.scene, this.cam, f);
+    const p = this.pipe; p.exposure = skyState.exp * (1 + this.cave * 0.25); p.warmth = skyState.warm; const f = this.focus.clone(); if (this.mode === 'title') p.span = 74; else p.span = clamp(this.view * 2.1, 44, 130); { const w = this.mode === 'title' || this.photo ? 0 : smooth(30, 62, this.view); p.aperture = this.blur * lerp(1, 0.42, w); p.tilt = this.blur * lerp(1, 0.8, w); U.uClear.value = Math.max(w * 0.55, smooth(4, 28, this.alt) * 0.72); p.band = 0.046 + (this.alt * 0.95) / Math.sin(this.pitch) / (this.view / 2 / Math.tan((this.cam.fov * Math.PI) / 360)); } p.render(this.scene, this.cam, f);
   }
 }
 export { QUALITY, TOOLS, THREADS };
