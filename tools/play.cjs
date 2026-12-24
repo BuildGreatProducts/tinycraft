@@ -10,7 +10,7 @@ const { chromium } = require('playwright'); const path = require('path');
   const run = (f, a) => page.evaluate(f, a); const sim = (s) => run((s) => { for (let i = 0; i < s * 30; i++) step(1 / 30, false); }, s);
   // let the workers finish whatever is around the player
   const settle = async (r = 150) => { for (let i = 0; i < 400; i++) { const ok = await run((r) => { G.stream.update(G.pb.x, G.pb.z, 0.4, 200); return !G.stream.busyJobs && G.stream.ready(G.pb.x, G.pb.z, Math.min(r, G.stream.near - 9)) >= 1; }, r); if (ok) return; await page.waitForTimeout(40); } console.log('settle timed out'); };
-  const shot = async (n) => { await settle(); await run(() => { step(1 / 60); G.r.getContext().finish(); }); await page.screenshot({ path: `${out}-${n}.png` }); };
+  const shot = async (n) => { if (process.env.PICS === '0') return; await settle(); await run(() => { step(1 / 60); G.r.getContext().finish(); }); await page.screenshot({ path: `${out}-${n}.png` }); };
   // stand somewhere, wherever it is, without the fade
   const go = async (x, z, y) => { await run(([x, z]) => { const p = G.pb; if (G.travel.ride) G.travel.hopOff(true); p.x = x; p.z = z; p.y = p.vis = 60; p.vx = p.vy = p.vz = 0; G.stream.px = x; G.stream.pz = z; }, [x, z]); await settle(); await run(([y]) => { const p = G.pb; p.y = p.vis = y ?? G.life.groundY(p.x, p.z, 21); p.vy = 0; G.focus.set(p.x, p.y + 1, p.z); }, [y]); };
   try { await require(path.resolve(file))({ page, run, shot, sim, settle, go }); } catch (e) { bad++; console.log('SCENARIO', e.message.slice(0, 900)); }

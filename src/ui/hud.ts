@@ -30,7 +30,7 @@ export class Hud {
   }
   /* what is on the needle */
   needle(dry = false) {
-    const M = this.g.magic, e = this.$.hoop; if (!M) return; if (e.hidden && M.known) again(e, 'in'); e.hidden = !M.known; for (const b of e.querySelectorAll<HTMLElement>('[data-th]')) { const i = +b.dataset.th!; b.hidden = !M.lv[i]; b.classList.toggle('on', M.needle.includes(i)); b.classList.toggle('two', M.needle.length === 2 && M.needle[0] === i && M.needle[1] === i); b.setAttribute('aria-label', THREADS[i].name); }
+    const M = this.g.magic, e = this.$.hoop; if (!M) return; if (e.hidden && M.known) again(e, 'in'); e.hidden = !M.known; document.body.classList.toggle('woven', !!M.known); for (const b of e.querySelectorAll<HTMLElement>('[data-th]')) { const i = +b.dataset.th!; b.hidden = !M.lv[i]; b.classList.toggle('on', M.needle.includes(i)); b.classList.toggle('two', M.needle.length === 2 && M.needle[0] === i && M.needle[1] === i); b.setAttribute('aria-label', THREADS[i].name); }
     const [a, b] = M.needle, s = a !== undefined && b !== undefined ? stitchOf(a, b) : null, C = e.querySelector('.cloth') as HTMLElement; e.style.setProperty('--a', a === undefined ? '#8f8a9c' : THREADS[a].css); e.style.setProperty('--b', a === undefined ? '#8f8a9c' : THREADS[b ?? a].css); C.innerHTML = s ? icon(s.name, 'big') : a !== undefined ? icon(THREADS[a].name, 'half') : ''; e.classList.toggle('ready', !!s); e.classList.toggle('hum', M.humming); this.g && (e.querySelector('#stitch')!.textContent = s ? s.name : a !== undefined ? `${THREADS[a].name} and…` : ''); if (s) again(C, 'in'); if (dry) again(e, 'dry');
   }
   cast() { again(this.$.hoop, 'cast'); }

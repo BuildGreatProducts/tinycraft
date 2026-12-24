@@ -162,7 +162,7 @@ export class UI {
   }
   private padT = 0;
   /** only offer what can be done here */
-  private pads() { const T = this.g.travel, P = this.$.pads, on = (k: string, v: boolean) => ((P.querySelector(`[data-t=${k}]`) as HTMLElement).hidden = !v), r = !!T.ride; on('ride', !r && !!T.within); on('whistle', r || T.own.horse !== null || T.own.dragon !== null); }
+  private pads() { const T = this.g.travel, P = this.$.pads, on = (k: string, v: boolean) => ((P.querySelector(`[data-t=${k}]`) as HTMLElement).hidden = !v), r = !!T.ride; on('ride', !r && !!T.within); on('whistle', r || T.own.horse !== null || T.own.dragon !== null); on('sink', T.flying); }
   frame(dt: number) {
     const g = this.g; if (this.touchy && (this.padT -= dt) < 0) { this.padT = 0.25; this.pads(); } this.heldT -= dt; this.q('#held').classList.toggle('show', this.heldT > 0); if (this.coinT > 0 && (this.coinT -= dt) <= 0) this.q('#purse').classList.remove('beat');
     if (this.bannerT > 0 && (this.bannerT -= dt) <= 0) this.$.banner.classList.remove('on'); if (this.learnT > 0 && (this.learnT -= dt) <= 0) { this.$.learn.classList.remove('on'); this.body.remove('learned'); } if (this.open === 'chart' || this.open === 'travel') this.chart.draw(g.now); this.body.toggle('talking', g.story.busy); this.talk.frame(dt); this.hud.frame(dt, !this.open && g.mode === 'play' && !g.photo && !g.story.busy, this.prefs.hush !== '0');

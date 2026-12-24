@@ -88,7 +88,7 @@ export class Realm {
   /** where to go for one particular errand */
   where(e: Errand): number[] | null {
     const G = this.g, d = e.id, near = (id: number) => G.near(id); if (d === 'thread') { const q = fitAt('home', 'spool')!; return [q[0], 0, q[1]]; } if (d === 'embers' || d === 'dews' || d === 'moons' || d === 'loom') { const q = fitAt(e.to!, 'spool')!; return [q[0], 0, q[1]]; } if (d === 'gate') { const q = fitAt(this.place && FITS[this.place.id]?.gate ? this.place.id : 'candlemarch', 'gate')!; return [q[0], 0, q[1]]; }
-    if (d === 'horse' && this.place?.id === 'brindlewick') { const b = G.life.beasts.find((b) => b.kind === 'horse'); if (b) return [b.b.x, 0, b.b.z]; } if (d === 'dragon' && this.place?.id === 'cradle') { const b = G.life.beasts.find((b) => b.kind === 'dragon'); if (b) return [b.b.x, 0, b.b.z]; }
+    if (d === 'horse' && this.place?.id === 'brindlewick') { const p = G.pb, b = G.life.beasts.filter((b) => b.kind === 'horse' && (b.tame || G.travel.saddled(b))).sort((a, b) => Math.hypot(a.b.x - p.x, a.b.z - p.z) - Math.hypot(b.b.x - p.x, b.b.z - p.z))[0]; if (b) return [b.b.x, 0, b.b.z]; } if (d === 'dragon' && this.place?.id === 'cradle') { const b = G.life.beasts.find((b) => b.kind === 'dragon'); if (b) return [b.b.x, 0, b.b.z]; }
     if (e.to) { const s = siteById(e.to)!; return [s.x, 0, s.z]; } if (d === 'ember' || d === 'copper') return G.cave > 0.5 ? null : HOME.mine; if (d === 'moonglass') return HOME.crystal; if (d === 'beacon') return HOME.beacon; if (d === 'pick2' && G.inv.count('copper') >= 4) return near(B.BENCH); if (d === 'log') return near(B.LOG); return null;
   }
 }
