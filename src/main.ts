@@ -37,8 +37,9 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => { g.keys.delete(e.code); if (e.code === 'KeyF') g.mouse.r = false; });
 addEventListener('blur', () => { g.keys.clear(); g.mouse.l = g.mouse.r = false; });
 let turning = -1, lx = 0, ly = 0, pinch = 0; const touches = new Map<number, { x: number; y: number; t: number }>(); const at = (e: PointerEvent) => { g.mouse.x = e.clientX; g.mouse.y = e.clientY; g.mouse.on = true; };
+addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') ui.touch(); }, true);
 canvas.addEventListener('pointerdown', (e) => {
-  audio.start(); if (e.pointerType === 'touch') { ui.touch(); touches.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now() }); if (touches.size === 2) { g.mouse.l = g.mouse.r = false; const [a, b] = [...touches.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); lx = (a.x + b.x) / 2; return; } }
+  audio.start(); if (e.pointerType === 'touch') { touches.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now() }); if (touches.size === 2) { g.mouse.l = g.mouse.r = false; const [a, b] = [...touches.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); lx = (a.x + b.x) / 2; return; } }
   at(e); if (g.photo || e.button === 1) { turning = e.pointerId; lx = e.clientX; ly = e.clientY; canvas.setPointerCapture(e.pointerId); e.preventDefault(); return; } if (e.pointerType === 'touch') { g.pick(); if (g.touchBuild) { g.mouse.r = true; g.placeCd = 0; } else g.mouse.l = true; } else if (e.button === 0) g.mouse.l = true; else if (e.button === 2) { g.mouse.r = true; g.placeCd = 0; }
 });
 canvas.addEventListener('pointermove', (e) => {

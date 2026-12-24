@@ -106,7 +106,7 @@ export class Settings {
       <section data-for="keys"><div class="mouse">${keys(KEYS)}</div><div class="fingers">${keys(FINGERS)}</div></section>
       <section data-for="game"><p>The game saves itself on this device, every few moments and whenever you leave.</p><div class="acts"><button class="btn dim" data-a="title">Back to the title</button><button class="btn dim" data-a="wipe">Start over</button><claude-share></claude-share></div></section></div>`;
   }
-  open(sub?: string) { if (sub) this.sub = sub; for (const b of this.root.querySelectorAll<HTMLElement>('[data-sec]')) b.classList.toggle('on', b.dataset.sec === this.sub); for (const s of this.root.querySelectorAll<HTMLElement>('[data-for]')) s.hidden = s.dataset.for !== this.sub; }
+  open(sub?: string) { if (sub) this.sub = sub; for (const b of this.root.querySelectorAll<HTMLElement>('[data-sec]')) b.classList.toggle('on', b.dataset.sec === this.sub); for (const s of this.root.querySelectorAll<HTMLElement>('[data-for]')) s.hidden = s.dataset.for !== this.sub; const l = this.root.querySelector<HTMLElement>('#secs')!, on = l.querySelector<HTMLElement>('.on'); if (on) l.scrollLeft = on.offsetLeft - l.offsetLeft - 24; }
 }
 
 /** A trader's stall, which is a conversation with prices on. */
